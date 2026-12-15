@@ -80,18 +80,19 @@ const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigat
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isAndroid=/android/i.test(navigator.userAgent),inLine=/\bLine\//i.test(navigator.userAgent);
 const needGate=()=>isAndroid&&!isStandalone()&&!inLine; // Android + เบราว์เซอร์ธรรมดา = ต้องติดตั้งก่อน
-let gateWaited=false;
+let gateWaited=false,installing=false;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;if(needGate())renderGate();else if(S.me)offerInstall()});
 window.addEventListener('appinstalled',()=>{localStorage.ld_installed=1;hideInstall();if(needGate())renderGate()});
 function renderGate(){document.body.classList.add('gate');
   const body=dip?`<p>ต้องติดตั้งแอปลงเครื่องก่อน จึงจะสั่งซื้อได้</p><button class=btn onclick="doInstall()">ติดตั้งแอป</button>`
-   :localStorage.ld_installed?`<p>ติดตั้งแอปแล้ว กรุณาเปิด <b>LOCAL DRINK</b> จากไอคอนบนหน้าจอโฮมหรือในลิ้นชักแอป</p>`
+   :installing&&!localStorage.ld_installed?`<p>กำลังติดตั้ง… รอสักครู่ แล้วเปิด <b>LOCAL DRINK</b> จากลิ้นชักแอป</p><button class="btn ghost" onclick="location.reload()">หาแอปไม่เจอ ลองใหม่</button>`
+   :localStorage.ld_installed?`<p>ติดตั้งแอปแล้ว กรุณาเปิด <b>LOCAL DRINK</b> จากไอคอนบนหน้าจอโฮมหรือในลิ้นชักแอป</p><button class="btn ghost" onclick="localStorage.removeItem('ld_installed');location.reload()">หาแอปไม่เจอ ลองติดตั้งใหม่</button>`
    :gateWaited?`<p>ถ้ายังไม่ได้ติดตั้ง: เปิดลิงก์นี้ด้วย Chrome แล้วกดเมนู <b>⋮</b> → <b>ติดตั้งแอป</b></p><p>ถ้าติดตั้งแล้ว: เปิดจากไอคอน <b>LOCAL DRINK</b> บนหน้าจอโฮม</p>`
    :`<p>กำลังตรวจสอบ…</p>`;
   $('#view').innerHTML=`<h1>LOCAL DRINK</h1>${body}`}
 function hideInstall(){const el=$('#pwa');if(el)el.hidden=true}
 function skipInstall(){localStorage.ld_pwa_skip=Date.now()+7*864e5;hideInstall()} // เลื่อนถามใหม่ใน 7 วัน
-async function doInstall(){if(!dip)return;dip.prompt();try{const r=await dip.userChoice;if(r.outcome==='accepted')localStorage.ld_installed=1}catch(_){}dip=null;hideInstall();if(needGate())renderGate()}
+async function doInstall(){if(!dip)return;dip.prompt();try{const r=await dip.userChoice;if(r.outcome==='accepted')installing=true}catch(_){}dip=null;hideInstall();if(needGate())renderGate()}
 function offerInstall(){
   if(isStandalone()||localStorage.ld_installed||(+localStorage.ld_pwa_skip||0)>Date.now()||liff.isInClient())return;
   if(!dip&&!isIOS())return;
