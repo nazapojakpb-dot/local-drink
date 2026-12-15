@@ -1,5 +1,5 @@
 /* ===== CONFIG (ใส่ค่าจริงก่อนใช้งาน) ===== */
-const CFG={LIFF_ID:'2013203664-T6YI74D4',API:'https://script.google.com/macros/s/AKfycbyp4V70WDv3L7Z6tB3rc79TVqOzd7iP7cL1sfgXhnKeNYcIelhTsXGFY6FvNg53z_mg/exec'};
+const CFG={LIFF_ID:'YOUR_LIFF_ID',API:'YOUR_GAS_WEB_APP_URL'};
 const S={tab:'shop',cats:[],prods:[],cat:'all',shop:{},cart:JSON.parse(localStorage.ld_cart||'[]'),me:null,tok:null,orders:[],pos:null};
 const $=s=>document.querySelector(s),baht=n=>'฿'+Number(n).toLocaleString();
 const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;setTimeout(()=>t.hidden=true,2500)};
@@ -7,10 +7,12 @@ const save=()=>{localStorage.ld_cart=JSON.stringify(S.cart);const n=S.cart.reduc
 async function api(action,data={}){ // text/plain หลีกเลี่ยง CORS preflight ของ GAS
   const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,idToken:S.tok,data})});
   const j=await r.json();if(!j.success)throw new Error(j.error||'เกิดข้อผิดพลาด');return j.data}
+const openExt=()=>liff.openWindow({url:'https://liff.line.me/'+CFG.LIFF_ID,external:true});
 async function init(){
   try{await liff.init({liffId:CFG.LIFF_ID});
+    if(liff.isInClient()&&!sessionStorage.ld_inapp){openExt();
+      $('#view').innerHTML=`<h1>LOCAL DRINK</h1><p>กำลังเปิดในเบราว์เซอร์… หากไม่เปิดเอง กดปุ่มด้านล่าง</p><button class=btn onclick="openExt()">เปิดในเบราว์เซอร์</button><button class="btn ghost" onclick="sessionStorage.ld_inapp=1;location.reload()">ใช้งานต่อในแอป LINE</button>`;return}
     if(!liff.isLoggedIn()){liff.login();return}
-    if(liff.isInClient()&&!liff.isApiAvailable('openWindow')===false)liff.openWindow({url:location.href,external:true});
     S.tok=liff.getIDToken();
     const [m,c,p]=await Promise.all([api('login',{}),api('categories'),api('products')]);
     S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;save();go('shop');setInterval(()=>S.tab==='orders'&&loadOrders(),20000)
