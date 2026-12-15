@@ -23,7 +23,7 @@ async function init(){
     if(!liff.isLoggedIn()){liff.login();return}
     S.tok=liff.getIDToken();
     const [m,c,p]=await Promise.all([api('login',{}),api('categories'),api('products')]);
-    S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;save();go('shop');setInterval(()=>S.tab==='orders'&&loadOrders(),20000)
+    S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;save();go('shop');setInterval(()=>S.tab==='orders'&&loadOrders(),20000);setTimeout(offerInstall,1500)
   }catch(e){$('#view').innerHTML=`<h1>เข้าสู่ระบบไม่สำเร็จ</h1><p>${esc(e.message)}</p><button class=btn onclick="liff.login()">เข้าสู่ระบบด้วย LINE</button>`}}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 function go(t){S.tab=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));({shop,cart,orders:()=>{orders();loadOrders()},me})[t]()}
@@ -73,5 +73,22 @@ function me(){const c=S.me||{};$('#view').innerHTML=`<h1>ฉัน</h1><div clas
 async function saveMe(){try{S.me=await api('saveCustomer',{phone:$('#p1').value,address:$('#p2').value,landmark:$('#p3').value});toast('บันทึกแล้ว')}catch(e){toast(e.message)}}
 function sheet(h){const s=$('#sheet');s.innerHTML=`<div>${h}<button class="btn ghost" onclick="closeSheet()">ปิด</button></div>`;s.hidden=false}
 function closeSheet(){$('#sheet').hidden=true;if(map){map.remove();map=mk=null}}
+/* ===== PWA INSTALL PROMPT ===== แนะนำติดตั้งเมื่อเปิดในเบราว์เซอร์ภายนอก */
+let dip=null;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;if(S.me)offerInstall()});
+window.addEventListener('appinstalled',()=>{localStorage.ld_installed=1;hideInstall()});
+function hideInstall(){const el=$('#pwa');if(el)el.hidden=true}
+function skipInstall(){localStorage.ld_pwa_skip=Date.now()+7*864e5;hideInstall()} // เลื่อนถามใหม่ใน 7 วัน
+async function doInstall(){if(!dip)return;dip.prompt();try{await dip.userChoice}catch(_){}dip=null;hideInstall()}
+function offerInstall(){
+  if(isStandalone()||localStorage.ld_installed||(+localStorage.ld_pwa_skip||0)>Date.now()||liff.isInClient())return;
+  if(!dip&&!isIOS())return;
+  let el=$('#pwa');if(!el){el=document.createElement('div');el.id='pwa';document.body.appendChild(el)}
+  el.innerHTML=`<div><b>ติดตั้ง LOCAL DRINK ลงเครื่อง</b><p>เปิดสั่งง่ายขึ้นจากหน้าจอโฮม ไม่ต้องเปิดลิงก์ใหม่ทุกครั้ง</p>`+
+   (dip?`<button class=btn onclick="doInstall()">ติดตั้งเลย</button>`:`<p>กดปุ่มแชร์ <b>⎙</b> ที่แถบเบราว์เซอร์ แล้วเลือก <b>"เพิ่มไปยังหน้าจอโฮม"</b></p>`)+
+   `<button class="btn ghost" onclick="skipInstall()">ไว้ทีหลัง</button></div>`;
+  el.hidden=false}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('service-worker.js');
 init();
