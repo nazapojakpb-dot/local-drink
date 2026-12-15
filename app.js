@@ -18,6 +18,7 @@ function forceExternal(){
   $('#view').innerHTML=`<h1>LOCAL DRINK</h1><p>กรุณาเปิดร้านในเบราว์เซอร์เพื่อสั่งซื้อ</p><button class=btn onclick="openExt()">เปิดในเบราว์เซอร์</button>`;
   try{openExt()}catch(_){}}
 async function init(){
+  if(needGate()){renderGate();setTimeout(()=>{if(needGate()&&!dip){gateWaited=true;renderGate()}},3000);return}
   try{await liff.init({liffId:CFG.LIFF_ID,withLoginOnExternalBrowser:true});
     if(liff.isInClient()){forceExternal();return}
     if(!liff.isLoggedIn()){liff.login();return}
@@ -77,11 +78,20 @@ function closeSheet(){$('#sheet').hidden=true;if(map){map.remove();map=mk=null}}
 let dip=null;
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;if(S.me)offerInstall()});
-window.addEventListener('appinstalled',()=>{localStorage.ld_installed=1;hideInstall()});
+const isAndroid=/android/i.test(navigator.userAgent),inLine=/\bLine\//i.test(navigator.userAgent);
+const needGate=()=>isAndroid&&!isStandalone()&&!inLine; // Android + เบราว์เซอร์ธรรมดา = ต้องติดตั้งก่อน
+let gateWaited=false;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;if(needGate())renderGate();else if(S.me)offerInstall()});
+window.addEventListener('appinstalled',()=>{localStorage.ld_installed=1;hideInstall();if(needGate())renderGate()});
+function renderGate(){document.body.classList.add('gate');
+  const body=dip?`<p>ต้องติดตั้งแอปลงเครื่องก่อน จึงจะสั่งซื้อได้</p><button class=btn onclick="doInstall()">ติดตั้งแอป</button>`
+   :localStorage.ld_installed?`<p>ติดตั้งแอปแล้ว กรุณาเปิด <b>LOCAL DRINK</b> จากไอคอนบนหน้าจอโฮมหรือในลิ้นชักแอป</p>`
+   :gateWaited?`<p>ถ้ายังไม่ได้ติดตั้ง: เปิดลิงก์นี้ด้วย Chrome แล้วกดเมนู <b>⋮</b> → <b>ติดตั้งแอป</b></p><p>ถ้าติดตั้งแล้ว: เปิดจากไอคอน <b>LOCAL DRINK</b> บนหน้าจอโฮม</p>`
+   :`<p>กำลังตรวจสอบ…</p>`;
+  $('#view').innerHTML=`<h1>LOCAL DRINK</h1>${body}`}
 function hideInstall(){const el=$('#pwa');if(el)el.hidden=true}
 function skipInstall(){localStorage.ld_pwa_skip=Date.now()+7*864e5;hideInstall()} // เลื่อนถามใหม่ใน 7 วัน
-async function doInstall(){if(!dip)return;dip.prompt();try{await dip.userChoice}catch(_){}dip=null;hideInstall()}
+async function doInstall(){if(!dip)return;dip.prompt();try{const r=await dip.userChoice;if(r.outcome==='accepted')localStorage.ld_installed=1}catch(_){}dip=null;hideInstall();if(needGate())renderGate()}
 function offerInstall(){
   if(isStandalone()||localStorage.ld_installed||(+localStorage.ld_pwa_skip||0)>Date.now()||liff.isInClient())return;
   if(!dip&&!isIOS())return;
