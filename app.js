@@ -7,7 +7,7 @@ const save=()=>{localStorage.ld_cart=JSON.stringify(S.cart);const n=S.cart.reduc
 async function api(action,data={}){ // text/plain หลีกเลี่ยง CORS preflight ของ GAS
   const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,idToken:S.tok,data})});
   const j=await r.json();if(!j.success)throw new Error(j.error||'เกิดข้อผิดพลาด');return j.data}
-const openExt=()=>liff.openWindow({url:'https://liff.line.me/'+CFG.LIFF_ID,external:true});
+const openExt=()=>liff.openWindow({url:location.origin+location.pathname,external:true});
 async function init(){
   try{await liff.init({liffId:CFG.LIFF_ID});
     if(liff.isInClient()&&!sessionStorage.ld_inapp){openExt();
@@ -16,7 +16,7 @@ async function init(){
     S.tok=liff.getIDToken();
     const [m,c,p]=await Promise.all([api('login',{}),api('categories'),api('products')]);
     S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;save();go('shop');setInterval(()=>S.tab==='orders'&&loadOrders(),20000)
-  }catch(e){$('#view').innerHTML=`<h1>เข้าสู่ระบบไม่สำเร็จ</h1><p>${e.message}</p><button class=btn onclick="liff.login()">เข้าสู่ระบบด้วย LINE</button><button class="btn ghost" onclick="liff.openWindow({url:location.href,external:true})">เปิดในเบราว์เซอร์</button>`}}
+  }catch(e){$('#view').innerHTML=`<h1>เข้าสู่ระบบไม่สำเร็จ</h1><p>${e.message}</p><button class=btn onclick="liff.login()">เข้าสู่ระบบด้วย LINE</button><button class="btn ghost" onclick="openExt()">เปิดในเบราว์เซอร์</button>`}}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 function go(t){S.tab=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));({shop,cart,orders:()=>{orders();loadOrders()},me})[t]()}
 function shop(){const open=S.shop.IsOpen!=='FALSE';
