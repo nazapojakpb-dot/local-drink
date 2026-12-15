@@ -10,8 +10,8 @@ async function api(action,data={}){ // text/plain หลีกเลี่ยง
 const openExt=()=>liff.openWindow({url:location.origin+location.pathname,external:true});
 async function init(){
   try{await liff.init({liffId:CFG.LIFF_ID});
-    if(liff.isInClient()&&!sessionStorage.ld_inapp){openExt();
-      $('#view').innerHTML=`<h1>LOCAL DRINK</h1><p>กำลังเปิดในเบราว์เซอร์… หากไม่เปิดเอง กดปุ่มด้านล่าง</p><button class=btn onclick="openExt()">เปิดในเบราว์เซอร์</button><button class="btn ghost" onclick="sessionStorage.ld_inapp=1;location.reload()">ใช้งานต่อในแอป LINE</button>`;return}
+    if(liff.isInClient()&&!sessionStorage.ld_inapp){if(liff.getOS()!=='ios')openExt();
+      $('#view').innerHTML=`<h1>LOCAL DRINK</h1><p>กดปุ่มด้านล่างเพื่อเปิดในเบราว์เซอร์</p><button class=btn onclick="openExt()">เปิดในเบราว์เซอร์</button><button class="btn ghost" onclick="sessionStorage.ld_inapp=1;location.reload()">ใช้งานต่อในแอป LINE</button>`;return}
     if(!liff.isLoggedIn()){liff.login();return}
     S.tok=liff.getIDToken();
     const [m,c,p]=await Promise.all([api('login',{}),api('categories'),api('products')]);
@@ -66,3 +66,5 @@ function sheet(h){const s=$('#sheet');s.innerHTML=`<div>${h}<button class="btn g
 function closeSheet(){$('#sheet').hidden=true;if(map){map.remove();map=mk=null}}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('service-worker.js');
 init();
+window.onerror=(m,u,l)=>{$('#view').insertAdjacentHTML('afterbegin',`<p style="color:#b00">ข้อผิดพลาด: ${m} (บรรทัด ${l})</p>`)};
+window.onunhandledrejection=e=>toast(e.reason&&e.reason.message||'เกิดข้อผิดพลาด');
