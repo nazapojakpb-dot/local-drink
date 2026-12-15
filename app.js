@@ -1,5 +1,5 @@
 /* ===== CONFIG (ใส่ค่าจริงก่อนใช้งาน) ===== */
-const CFG={LIFF_ID:'YOUR_LIFF_ID',API:'YOUR_GAS_WEB_APP_URL'};
+const CFG={LIFF_ID:'2013203664-T6YI74D4',API:'https://script.google.com/macros/s/AKfycbyp4V70WDv3L7Z6tB3rc79TVqOzd7iP7cL1sfgXhnKeNYcIelhTsXGFY6FvNg53z_mg/exec'};
 const S={tab:'shop',cats:[],prods:[],cat:'all',shop:{},cart:JSON.parse(localStorage.ld_cart||'[]'),me:null,tok:null,orders:[],pos:null};
 const $=s=>document.querySelector(s),baht=n=>'฿'+Number(n).toLocaleString();
 const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;setTimeout(()=>t.hidden=true,2500)};
