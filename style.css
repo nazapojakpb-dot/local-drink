@@ -14,3 +14,4 @@ input,textarea,select{width:100%;padding:12px;border:1px solid #d9c9aa;border-ra
 #toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:99px;z-index:20}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0}.tag{font-size:12px;background:var(--green);padding:2px 8px;border-radius:99px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+[hidden]{display:none!important}
