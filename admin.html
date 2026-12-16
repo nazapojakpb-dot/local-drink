@@ -45,10 +45,10 @@ main{padding:8px 16px;max-width:720px;margin:0 auto}
 .pay{margin:0 14px 10px;padding:9px 12px;border-radius:10px;font-weight:600;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pay span{flex:1}
 .p-cod{background:#fff3d1;color:#7a5200}.p-wait{background:#fde4e0;color:#9b2a1e}.p-ver{background:#e3edff;color:#1d4fa8}.p-ok{background:#dff3e7;color:#146a3a}
-.pay button{border:0;border-radius:8px;padding:6px 10px;font-weight:600;background:#fff;color:var(--ink);box-shadow:0 0 0 1px #0002}
+.pay button{border:0;border-radius:8px;padding:6px 10px;font-weight:600;background:#fff;color:var(--ink);box-shadow:0 0 0 1px #0002;display:inline-flex;align-items:center;gap:6px}
 .act{display:flex;gap:8px;padding:0 14px 14px}
 .btn{border:0;border-radius:11px;padding:12px 14px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;min-height:46px}
-.btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn svg,.pay button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .btn.pri{background:var(--pri);color:#fff;flex:1}.btn.pri:active{background:var(--priD)}
 .btn.sec{background:#eaf1ef;color:var(--ink)}
 .btn.ghost{background:none;color:var(--red);padding:12px 8px}
@@ -79,13 +79,66 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .full{padding:56px 24px;text-align:center}
 .full code{display:block;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;margin:14px 0;word-break:break-all;user-select:all}
 .sound{background:none;border:0;color:#fff;font-size:20px;padding:4px}
+
+/* ===== states / animation ===== */
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 #f2a90088}50%{box-shadow:0 0 0 7px #f2a90000}}
+@keyframes slide{0%{left:-40%}100%{left:100%}}
+@keyframes flash{0%{background:#d3f1e0}100%{background:#fff}}
+@keyframes shim{to{background-position:-200% 0}}
+@keyframes blink{50%{opacity:.45}}
+@keyframes flow{to{background-position:24px 0}}
+.spin{display:inline-block;width:16px;height:16px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;flex:none;vertical-align:-3px}
+.sync{display:none;width:10px;height:10px;margin-left:8px;border:2px solid #9fb8b1;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-1px}
+.sync.on{display:inline-block}
+.btn,.pay button{transition:background .2s,color .2s,transform .1s}
+.btn:active:not(:disabled),.pay button:active{transform:scale(.97)}
+.btn.busy,.pay button.busy{pointer-events:none;opacity:.9}
+.btn.okk,.pay button.okk{background:var(--ok)!important;color:#fff!important}
+.pay.lock button:not(.busy):not(.okk){opacity:.4;pointer-events:none}
+.o{position:relative}
+.o.busy{pointer-events:none}
+.o.busy:after{content:"";position:absolute;left:0;top:0;height:3px;width:40%;background:var(--pri);border-radius:2px;animation:slide 1s ease-in-out infinite}
+.o.busy .act .btn:not(.busy):not(.okk){opacity:.45}
+.o.flash{animation:flash 1.2s ease-out}
+.steps{display:flex;padding:10px 14px 4px}
+.step{flex:1;position:relative;text-align:center;font-size:11px;color:var(--mut)}
+.step b{display:block;width:14px;height:14px;border-radius:50%;background:#d5dedb;margin:0 auto 4px;position:relative;z-index:1;transition:background .3s,box-shadow .3s}
+.step:before{content:"";position:absolute;top:6px;left:-50%;width:100%;height:2px;background:#d5dedb;transition:background .4s}
+.step:first-child:before{display:none}
+.step.past b,.step.now b,.step.past:before,.step.now:before{background:var(--pri)}
+.step.now{color:var(--ink);font-weight:600}
+.step.now b{box-shadow:0 0 0 4px #0b6b5430}
+.step.going{color:var(--ink);font-weight:600}
+.step.going b{background:var(--amb);animation:pulse 1s infinite}
+.step.going:before{background:repeating-linear-gradient(90deg,var(--pri) 0 8px,var(--amb) 8px 16px);background-size:24px 2px;animation:flow .6s linear infinite}
+.sk{height:176px;background:linear-gradient(90deg,#fff 25%,#f1f5f4 50%,#fff 75%);background-size:200% 100%;animation:shim 1.2s linear infinite;border-left-color:var(--line)!important}
+.tg.busy{animation:blink .8s infinite;pointer-events:none}
+.row small.sv{color:var(--pri)}.row small.ok{color:var(--ok);font-weight:600}
+.sw.busy{pointer-events:none;opacity:.8}
+@keyframes up{from{transform:translateY(36px);opacity:0}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{transform:translate(-50%,10px);opacity:0}}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@keyframes bump{40%{transform:scale(1.14)}}
+@keyframes okf{from{box-shadow:0 0 0 4px #1d8a4e55;border-color:var(--ok)}}
+.dim{animation:fade .18s ease-out}
+.sheet{animation:up .24s cubic-bezier(.2,.8,.2,1)}
+#toast{animation:pop .22s ease-out}
+.shake{animation:shake .4s}
+.o.leave{max-height:0!important;opacity:0;margin-top:0;margin-bottom:0;transition:max-height .3s ease,opacity .22s ease,margin .3s ease}
+.tabs button.bump{animation:bump .5s}
+.btn.okk{opacity:1}
+.row input.okf{animation:okf 1s ease-out}
+.form.saving input{opacity:.6;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*:not(.spin):not(.sync){animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
 <div id="app" hidden>
  <header class="top">
   <div class="top-r">
-   <div><h1 id="shopName">LOCAL DRINK</h1><small>หลังร้าน · อัปเดตอัตโนมัติ</small></div>
+   <div><h1 id="shopName">LOCAL DRINK</h1><small>หลังร้าน · อัปเดตอัตโนมัติ<span id="sync" class="sync"></span></small></div>
    <div style="display:flex;gap:8px;align-items:center">
     <button class="sound" id="snd" aria-label="เสียงแจ้งเตือน"></button>
     <button class="sw" id="openSw"><i></i><span id="openTx">เปิดร้าน</span></button>
@@ -101,29 +154,42 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;st
   <button data-t="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>ตั้งค่า</button>
  </nav>
 </div>
-<div id="gate" class="full">กำลังเข้าสู่ระบบ…</div>
-<div id="toast" hidden></div>
+<div id="gate" class="full"><i class="spin"></i> กำลังเข้าสู่ระบบ…</div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 <div id="dlg" class="dim" hidden></div>
 
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
 /* ===== CONFIG (ใช้ค่าเดียวกับฝั่งลูกค้า) ===== */
 const CFG={LIFF_ID:'2013203664-T6YI74D4',API:'https://script.google.com/macros/s/AKfycbyp4V70WDv3L7Z6tB3rc79TVqOzd7iP7cL1sfgXhnKeNYcIelhTsXGFY6FvNg53z_mg/exec',POLL_MS:15000};
-const S={tab:'orders',f:'new',orders:[],stats:{cnt:0,sales:0},prods:[],set:{},tok:null,seen:null,open:null,snd:localStorage.ad_snd!=='0',busy:false};
+const S={tab:'orders',f:'new',orders:[],stats:{cnt:0,sales:0},prods:[],set:{},tok:null,seen:null,open:null,snd:localStorage.ad_snd!=='0',pend:{},ver:0,leaving:false,loadFail:false,flash:null,shake:null,bump:null};
 const $=s=>document.querySelector(s),baht=n=>'฿'+Number(n||0).toLocaleString();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)};
+let tt;const toast=m=>{const t=$('#toast');t.hidden=true;t.textContent=m;void t.offsetWidth;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)};
 
 const FILTERS=[['new','ใหม่',['NEW']],['doing','กำลังทำ',['ACCEPTED','PREPARING']],['send','กำลังส่ง',['DELIVERING']],['done','จบแล้ว',['DONE','CANCELLED']],['all','ทั้งหมด',null]];
 const ST={NEW:'รอรับออเดอร์',ACCEPTED:'รับแล้ว',PREPARING:'กำลังทำ',DELIVERING:'กำลังนำส่ง',DONE:'ส่งสำเร็จ',CANCELLED:'ยกเลิก'};
 const NEXT={NEW:['รับออเดอร์','ACCEPTED'],ACCEPTED:['เริ่มทำเครื่องดื่ม','PREPARING'],PREPARING:['นำส่ง','DELIVERING'],DELIVERING:['ส่งสำเร็จ','DONE']};
+const STEPS=['NEW','ACCEPTED','PREPARING','DELIVERING','DONE'],STEP_L=['รอรับ','รับแล้ว','กำลังทำ','นำส่ง','สำเร็จ'];
+const BUSY_TX={ACCEPTED:'กำลังรับออเดอร์…',PREPARING:'กำลังบันทึก…',DELIVERING:'กำลังเริ่มนำส่ง…',DONE:'กำลังปิดงาน…',CANCELLED:'กำลังยกเลิก…'};
+const OK_TX={ACCEPTED:'รับแล้ว',PREPARING:'เริ่มทำแล้ว',DELIVERING:'เริ่มนำส่งแล้ว',DONE:'ส่งสำเร็จ',CANCELLED:'ยกเลิกแล้ว'};
+const SPIN='<i class="spin"></i>',CHECK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* ปุ่มมี 3 สถานะ: กำลังทำ (หมุน) → สำเร็จ (✓ เขียว) → กลับปกติ */
+async function withBtn(b,busyTx,fn,okTx='สำเร็จ',keep){
+ const h=b.innerHTML,par=b.parentElement;b.disabled=true;b.classList.add('busy');par&&par.classList.add('lock');b.innerHTML=SPIN+busyTx;
+ try{const r=await fn();b.classList.replace('busy','okk');b.innerHTML=CHECK+okTx;await sleep(550);
+  if(!keep){b.classList.remove('okk');b.innerHTML=h;b.disabled=false;par&&par.classList.remove('lock')}return r}
+ catch(e){b.classList.remove('busy');b.innerHTML=h;b.disabled=false;par&&par.classList.remove('lock');throw e}}
+const skel=()=>'<article class="o sk"></article>'.repeat(3);
 const I={tel:'<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg>',
  pin:'<svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'};
 
 /* ===== API ===== */
 async function api(action,data={}){
- const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,idToken:S.tok,data})});
- const j=await r.json();
+ const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);let r,j;
+ try{r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,idToken:S.tok,data}),signal:ctl.signal});j=await r.json()}
+ catch(e){throw new Error(e.name==='AbortError'?'เซิร์ฟเวอร์ตอบช้าเกินไป ลองใหม่อีกครั้ง':'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่')}
+ finally{clearTimeout(tm)}
  if(!j.success){
   const e=j.error||'เกิดข้อผิดพลาด';
   if(e.startsWith('NOT_OWNER:'))throw Object.assign(new Error('NOT_OWNER'),{uid:e.slice(10)});
@@ -136,7 +202,8 @@ function ask({title,body='',big='',tone='',btns}){return new Promise(res=>{
  const d=$('#dlg');
  d.innerHTML=`<div class="sheet"><h2>${esc(title)}</h2>${big?`<div class="big">${esc(big)}</div>`:''}${body?`<div class="banner ${tone}">${body}</div>`:''}<div class="btns">${btns.map((b,i)=>b.href?`<a class="btn ${b.c||'sec'}" href="${esc(b.href)}" ${b.href.startsWith('http')?'target="_blank" rel="noopener"':''}>${b.t}</a>`:`<button class="btn ${b.c||'sec'}" data-i="${i}">${b.t}</button>`).join('')}</div></div>`;
  d.hidden=false;
- d.onclick=e=>{const b=e.target.closest('button[data-i]');if(b){d.hidden=true;res(btns[b.dataset.i].v)}else if(e.target===d){d.hidden=true;res(undefined)}}})}
+ const close=v=>{d.hidden=true;res(v);S.tab==='orders'&&renderOrders()};
+ d.onclick=e=>{const b=e.target.closest('button[data-i]');if(b)close(btns[b.dataset.i].v);else if(e.target===d)close(undefined)}})}
 
 /* ===== Helpers ===== */
 const norm=s=>({CONFIRMED:'ACCEPTED',COMPLETED:'DONE'}[s]||s);
@@ -145,59 +212,105 @@ const hav=(a,b,c,d)=>{const t=x=>x*Math.PI/180,h=Math.sin(t(c-a)/2)**2+Math.cos(
 const hhmm=t=>new Date(t).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
 const ago=t=>{const m=Math.floor((Date.now()-new Date(t))/60000);return m<1?'เมื่อสักครู่':m<60?m+' นาทีที่แล้ว':Math.floor(m/60)+' ชม. '+m%60+' นาทีที่แล้ว'};
 function optTxt(s){try{const o=JSON.parse(s||'{}');return [o.size,...(o.toppings||[])].filter(Boolean).join(' · ')}catch(_){return ''}}
+function payBtn(o,v,t){const p=S.pend[o.id],me=p&&p.kind==='pay'&&p.v===v;
+ return me?(p.ok?`<button class="okk" disabled>${CHECK}บันทึกแล้ว</button>`:`<button class="busy" disabled>${SPIN}กำลังบันทึก…</button>`):`<button data-a="pay" data-v="${v}">${t}</button>`}
+function failView(msg,fn){$('#view').innerHTML=`<div class="empty">${esc(msg)}<br><button class="btn sec" id="rt" style="margin-top:14px">ลองใหม่</button></div>`;const b=$('#rt');b.onclick=()=>{b.disabled=true;b.innerHTML=SPIN+'กำลังโหลด…';fn()}}
 function payInfo(o){
  if(o.st==='CANCELLED')return['p-ok','ยกเลิกแล้ว',''];
  if(o.ps==='PAID')return['p-ok','ชำระแล้ว ไม่ต้องเก็บเงิน',''];
  if(o.pm==='COD')return['p-cod','เก็บเงินปลายทาง '+baht(o.total),''];
- if(o.ps==='VERIFYING')return['p-ver','ลูกค้าแจ้งโอน '+baht(o.total)+' · รอตรวจสอบ','<button data-a="pay" data-v="PAID">ได้รับเงินแล้ว</button><button data-a="pay" data-v="PENDING">ยังไม่เข้า</button>'];
- return['p-wait','ยังไม่ได้โอน '+baht(o.total),'<button data-a="pay" data-v="PAID">ได้รับเงินแล้ว</button>']}
+ if(o.ps==='VERIFYING')return['p-ver','ลูกค้าแจ้งโอน '+baht(o.total)+' · รอตรวจสอบ',payBtn(o,'PAID','ได้รับเงินแล้ว')+payBtn(o,'PENDING','ยังไม่เข้า')];
+ return['p-wait','ยังไม่ได้โอน '+baht(o.total),payBtn(o,'PAID','ได้รับเงินแล้ว')]}
 
 /* ===== Render: orders ===== */
 function renderTabs(){
  const c=k=>S.orders.filter(o=>!k||k.includes(o.st)).length;
- $('#tabs').innerHTML=FILTERS.map(([k,t,l])=>`<button data-f="${k}" class="${S.f===k?'on':''}">${t}${k==='new'&&c(l)?`<em>${c(l)}</em>`:''}</button>`).join('');
+ $('#tabs').innerHTML=FILTERS.map(([k,t,l])=>`<button data-f="${k}" class="${S.f===k?'on':''}${S.bump===k?' bump':''}">${t}${k==='new'&&c(l)?`<em>${c(l)}</em>`:''}</button>`).join('');
  $('#stNew').textContent=c(['NEW']);$('#stCnt').textContent=S.stats.cnt;$('#stSales').textContent=baht(S.stats.sales)}
 function card(o,open){
  const [pc,pt,pb]=payInfo(o),nx=NEXT[o.st],sh=S.set,dist=(sh.ShopLat&&o.lat)?hav(+sh.ShopLat,+sh.ShopLng,o.lat,o.lng).toFixed(1)+' กม.':'';
  const late=o.st==='NEW'&&(Date.now()-new Date(o.at))>5*60000;
- return `<article class="o s-${o.st}" data-id="${esc(o.id)}">
+ const si=STEPS.indexOf(o.st),pn=S.pend[o.id],sp=pn&&pn.kind==='status'?pn:null,tg=sp?STEPS.indexOf(sp.to):-1,bsy=!!pn&&!pn.ok;
+ const nxb=nx?(sp&&sp.to===nx[1]?(sp.ok?`<button class="btn pri okk" disabled>${CHECK}${OK_TX[sp.to]}</button>`:`<button class="btn pri busy" disabled>${SPIN}${BUSY_TX[sp.to]}</button>`):`<button class="btn pri" data-a="next"${pn?' disabled':''}>${nx[0]}</button>`):'';
+ const cxb=['NEW','ACCEPTED','PREPARING'].includes(o.st)?(sp&&sp.to==='CANCELLED'?(sp.ok?`<button class="btn ghost okk" disabled>${CHECK}${OK_TX.CANCELLED}</button>`:`<button class="btn ghost busy" disabled>${SPIN}${BUSY_TX.CANCELLED}</button>`):`<button class="btn ghost" data-a="cancel"${pn?' disabled':''}>ยกเลิก</button>`):'';
+ return `<article class="o s-${o.st}${S.flash===o.id?' flash':''}${S.shake===o.id?' shake':''}${bsy?' busy':''}" data-id="${esc(o.id)}">
  <div class="oh" data-a="tog"><span class="no">#${esc(o.id.split('-').pop())}</span><span class="nm">${esc(o.name||'ลูกค้า')}</span><span class="tt">${baht(o.total)}</span></div>
- <div class="meta"><span class="st">${ST[o.st]||o.st}</span><span>${hhmm(o.at)}</span><span class="${late?'late':''}">${ago(o.at)}</span>${dist?`<span>${dist}</span>`:''}</div>
+ <div class="meta">${o.st==='CANCELLED'?'<span class="st">ยกเลิก</span>':''}<span>${hhmm(o.at)}</span><span class="${late?'late':''}">${ago(o.at)}</span>${dist?`<span>${dist}</span>`:''}</div>
+ ${si>=0?`<div class="steps">${STEPS.map((k,i)=>`<div class="step ${sp&&sp.ok&&tg>=0?(i<tg?'past':i===tg?'now':''):(i<si?'past':i===si?'now':'')}${bsy&&sp&&i===tg?' going':''}" data-s="${k}"><b></b><span>${STEP_L[i]}</span></div>`).join('')}</div>`:''}
  <div class="items">${o.items.map(i=>`<div class="it"><b>${i.qty}×</b><div>${esc(i.name)}${optTxt(i.opt)?`<small>${esc(optTxt(i.opt))}</small>`:''}${i.note?`<small>📝 ${esc(i.note)}</small>`:''}</div><span class="p">${baht(i.total)}</span></div>`).join('')}
   ${open?`<div class="it" style="color:var(--mut)"><span>ค่าส่ง</span><span class="p">${baht(o.fee)}</span></div>`:''}</div>
  ${open?`<div class="addr">${esc(o.address)}${o.landmark?`<br><small>จุดสังเกต: ${esc(o.landmark)}</small>`:''}<br><small>โทร ${esc(o.phone)}</small></div>`:''}
- <div class="pay ${pc}"><span>${pt}</span>${pb}</div>
+ <div class="pay ${pc}${pn&&pn.kind==='pay'?' lock':''}"><span>${pt}</span>${pb}</div>
  <div class="act">
   ${o.phone?`<a class="btn sec" href="tel:${esc(o.phone)}" aria-label="โทรหาลูกค้า">${I.tel}โทร</a>`:''}
   ${o.lat?`<a class="btn sec" href="${mapUrl(o)}" target="_blank" rel="noopener">${I.pin}แผนที่</a>`:''}
-  ${nx?`<button class="btn pri" data-a="next">${nx[0]}</button>`:''}
-  ${['NEW','ACCEPTED','PREPARING'].includes(o.st)?`<button class="btn ghost" data-a="cancel">ยกเลิก</button>`:''}
+  ${nxb}
+  ${cxb}
  </div></article>`}
 function renderOrders(){
- renderTabs();const f=FILTERS.find(x=>x[0]===S.f),l=S.orders.filter(o=>!f[2]||f[2].includes(o.st));
- $('#view').innerHTML=l.length?l.map(o=>card(o,S.open===o.id||['new','doing','send'].includes(S.f))).join(''):'<div class="empty">ไม่มีออเดอร์ในหมวดนี้</div>'}
+ if(S.tab!=='orders')return;
+ renderTabs();
+ if(S.loadFail&&!S.orders.length)return failView('โหลดออเดอร์ไม่สำเร็จ',()=>loadOrders().then(renderOrders));
+ const f=FILTERS.find(x=>x[0]===S.f),l=S.orders.filter(o=>!f[2]||f[2].includes(o.st));
+ $('#view').innerHTML=l.length?l.map(o=>card(o,S.open===o.id||['new','doing','send'].includes(S.f))).join(''):'<div class="empty">ไม่มีออเดอร์ในหมวดนี้</div>';S.flash=S.shake=S.bump=null}
 
-/* ===== Orders: actions ===== */
+/* ===== Orders: actions =====
+   แต่ละออเดอร์มีสถานะของตัวเองใน S.pend[id] = {kind:'status'|'pay', to|v, ok}
+   busy (หมุน/แถบวิ่ง) → ok (✓ เขียว 0.65 วิ) → อัปเดตการ์ดทันที (ไม่รอโหลดทั้งหน้า) แล้วซิงก์เบื้องหลัง
+   กดหลายออเดอร์ติดกันได้ ไม่บล็อกกัน */
+const sid=id=>'#'+id.split('-').pop();
 async function loadOrders(quiet){
- try{const r=await api('adminOrders');S.orders=r.orders;S.stats=r.stats;
+ const v=S.ver;$('#sync').classList.add('on');
+ try{const r=await api('adminOrders');if(v!==S.ver)return; /* มีการกดเปลี่ยนสถานะระหว่างโหลด ข้อมูลนี้เก่าแล้ว */
+  S.orders=r.orders;S.stats=r.stats;S.loadFail=false;
   const ids=r.orders.filter(o=>o.st==='NEW').map(o=>o.id);
   if(S.seen&&ids.some(i=>!S.seen.has(i))){beep();navigator.vibrate&&navigator.vibrate([200,100,200]);toast('มีออเดอร์ใหม่!')}
   S.seen=new Set(ids);document.title=(ids.length?`(${ids.length}) `:'')+'LOCAL DRINK · หลังร้าน';
-  if(S.tab==='orders'&&!S.busy&&$('#dlg').hidden)renderOrders()}
- catch(e){if(!quiet)toast(e.message)}}
-async function setStatus(o,to,collected){
- S.busy=true;try{await api('adminSetStatus',{orderId:o.id,status:to,collected:!!collected});await loadOrders(true);return true}
- catch(e){toast(e.message);return false}finally{S.busy=false;renderOrders()}}
+  if(S.tab==='orders'&&!S.leaving&&$('#dlg').hidden)renderOrders()}
+ catch(e){if(!quiet){S.loadFail=true;toast(e.message)}}finally{$('#sync').classList.remove('on')}}
+/* จบงาน: การ์ดที่ย้ายไปแท็บอื่นจะพับหายอย่างนุ่ม ๆ + บอกว่าไปอยู่แท็บไหน */
+async function settle(id,to,quiet){
+ S.ver++;
+ const c=S.orders.find(x=>x.id===id),f=FILTERS.find(x=>x[0]===S.f),el=document.querySelector(`.o[data-id="${CSS.escape(id)}"]`);
+ const out=!!(c&&el&&f[2]&&!f[2].includes(c.st)),dest=c&&FILTERS.find(x=>x[2]&&x[2].includes(c.st));
+ if(out){S.leaving=true;try{el.style.maxHeight=el.offsetHeight+'px';void el.offsetHeight;el.classList.add('leave');await sleep(320)}finally{S.leaving=false}}
+ delete S.pend[id];
+ S.flash=out?null:id;S.bump=out&&dest?dest[0]:null;
+ renderOrders();
+ if(!quiet)toast(sid(id)+' '+OK_TX[to]+(out&&dest?` · ดูที่แท็บ “${dest[1]}”`:''));
+ loadOrders(true)}
+function fail(id,e){delete S.pend[id];S.ver++;S.shake=id;toast(e.message);renderOrders();loadOrders(true)}
+async function setStatus(o,to,collected,quiet){
+ const id=o.id;if(S.pend[id])return false;
+ S.pend[id]={kind:'status',to};S.ver++;renderOrders();
+ try{
+  const r=await api('adminSetStatus',{orderId:id,status:to,collected:!!collected});
+  S.pend[id].ok=true;renderOrders();await sleep(650);
+  const c=S.orders.find(x=>x.id===id);
+  if(c){c.st=(r&&r.st)||to;if(r&&r.ps)c.ps=r.ps;else if(to==='DONE'&&collected)c.ps='PAID'}
+  await settle(id,to,quiet);return true}
+ catch(e){fail(id,e);return false}}
+async function setPay(o,v){
+ const id=o.id;if(S.pend[id])return;
+ S.pend[id]={kind:'pay',v};S.ver++;renderOrders();
+ try{
+  await api('adminSetPayment',{orderId:id,status:v});
+  S.pend[id].ok=true;renderOrders();await sleep(650);
+  const c=S.orders.find(x=>x.id===id);if(c)c.ps=v;
+  S.ver++;delete S.pend[id];S.flash=id;renderOrders();
+  toast(sid(id)+(v==='PAID'?' บันทึกว่าได้รับเงินแล้ว':' บันทึกว่ายังไม่ได้รับเงิน'));loadOrders(true)}
+ catch(e){fail(id,e)}}
 async function onAct(e){
- const b=e.target.closest('[data-a]');if(!b)return;const card=b.closest('.o'),o=S.orders.find(x=>x.id===card.dataset.id),a=b.dataset.a;
+ const b=e.target.closest('[data-a]');if(!b)return;const card=b.closest('.o'),o=card&&S.orders.find(x=>x.id===card.dataset.id),a=b.dataset.a;if(!o)return;
  if(a==='tog'){S.open=S.open===o.id?null:o.id;return renderOrders()}
- if(a==='pay'){try{await api('adminSetPayment',{orderId:o.id,status:b.dataset.v});toast('บันทึกแล้ว');loadOrders()}catch(x){toast(x.message)}return}
+ if(S.pend[o.id])return;
+ if(a==='pay')return setPay(o,b.dataset.v);
  if(a==='cancel'){const v=await ask({title:'ยกเลิกออเดอร์ #'+o.id.split('-').pop()+'?',body:'ลูกค้าจะเห็นสถานะ "ยกเลิก"'+(o.ps==='PAID'?'<br>ออเดอร์นี้ชำระแล้ว อย่าลืมคืนเงิน':''),tone:'p-wait',btns:[{t:'ยกเลิกออเดอร์',c:'pri',v:1},{t:'กลับ',v:0}]});if(v)setStatus(o,'CANCELLED');return}
  if(a==='next'){
   const to=NEXT[o.st][1];
   if(to==='DELIVERING'){ // เปิดแผนที่ทันที (ต้องอยู่ใน gesture ของผู้ใช้ ไม่งั้นถูกบล็อก popup)
    if(o.lat)window.open(mapUrl(o),'_blank');
-   if(await setStatus(o,to))await notifyDelivering(o);return}
+   if(await setStatus(o,to,false,true))await notifyDelivering(o);return}
   if(to==='DONE'){
    let collected=false;
    if(o.ps!=='PAID'){
@@ -205,7 +318,7 @@ async function onAct(e){
     const v=await ask({title:cod?'เก็บเงินปลายทางแล้วหรือยัง?':'ลูกค้ายังไม่ได้โอน',big:baht(o.total),body:cod?'ออเดอร์นี้ชำระเงินสดปลายทาง':'ออเดอร์ PromptPay ยังไม่ถูกยืนยันว่าได้รับเงิน',tone:cod?'p-cod':'p-wait',
      btns:[{t:cod?'เก็บเงินแล้ว ปิดงาน':'ได้รับเงินแล้ว ปิดงาน',c:'pri',v:'paid'},{t:'ปิดงาน (ยังไม่ได้รับเงิน)',v:'unpaid'},{t:'กลับ',c:'ghost',v:0}]});
     if(!v)return;collected=v==='paid'}
-   if(await setStatus(o,to,collected))toast('ส่งสำเร็จ');return}
+   await setStatus(o,to,collected);return}
   setStatus(o,to)}}
 function notifyDelivering(o){
  const paid=o.ps==='PAID',cod=o.pm==='COD';
@@ -216,34 +329,53 @@ function notifyDelivering(o){
 
 /* ===== Products ===== */
 async function renderProds(){
- $('#view').innerHTML='<div class="empty">กำลังโหลด…</div>';
- try{S.prods=await api('adminProducts')}catch(e){return toast(e.message)}
+ $('#view').innerHTML='<div class="row sk" style="height:64px"></div>'.repeat(5);
+ try{const p=await api('adminProducts');if(S.tab!=='prods')return;S.prods=p}
+ catch(e){if(S.tab==='prods'){toast(e.message);failView('โหลดสินค้าไม่สำเร็จ',renderProds)}return}
  $('#view').innerHTML=S.prods.map(p=>`<div class="row ${p.IsAvailable?'':'off'}" data-p="${esc(p.ProductID)}"><div class="n"><b>${esc(p.Name)}</b><small>${p.IsAvailable?'พร้อมขาย':'หมด / ปิดขาย'}</small></div><input type="number" inputmode="decimal" min="0" value="${p.Price}" aria-label="ราคา"><button class="tg ${p.IsAvailable?'on':''}" aria-label="เปิดขาย"></button></div>`).join('')||'<div class="empty">ยังไม่มีสินค้า</div>'}
+/* บันทึกทีละแถว: กำลังบันทึก… → ✓ บันทึกแล้ว / ล้มเหลวแล้วคืนค่าเดิม + สั่นเตือน */
 async function onProd(e){
- const r=e.target.closest('.row[data-p]');if(!r)return;const id=r.dataset.p;
+ const r=e.target.closest('.row[data-p]');if(!r)return;
+ const t=e.target.closest('.tg'),n=e.target.closest('input[type=number]'),isTg=e.type==='click'&&t,isPr=e.type==='change'&&n;
+ if(!isTg&&!isPr)return;
+ const id=r.dataset.p,sm=r.querySelector('small'),p=S.prods.find(x=>String(x.ProductID)===id)||{};
+ let val;
+ if(isPr){val=n.value.trim();if(val===''||!(+val>=0)){n.value=p.Price??'';return toast('ราคาไม่ถูกต้อง')}}
+ const lab=()=>r.classList.contains('off')?'หมด / ปิดขาย':'พร้อมขาย';
+ r._n=(r._n||0)+1;r.classList.add('saving');clearTimeout(r._t);sm.className='sv';sm.innerHTML=SPIN+' กำลังบันทึก…';
+ const end=ok=>{if(--r._n>0)return;r.classList.remove('saving');
+  if(ok){sm.className='ok';sm.textContent='✓ บันทึกแล้ว';r._t=setTimeout(()=>{sm.className='';sm.textContent=lab()},1400)}else{sm.className='';sm.textContent=lab()}};
  try{
-  if(e.type==='click'&&e.target.closest('.tg')){const t=e.target.closest('.tg'),on=!t.classList.contains('on');await api('adminSaveProduct',{id,available:on});t.classList.toggle('on',on);r.classList.toggle('off',!on);r.querySelector('small').textContent=on?'พร้อมขาย':'หมด / ปิดขาย';toast(on?'เปิดขายแล้ว':'ปิดขายแล้ว')}
-  if(e.type==='change'&&e.target.type==='number'){await api('adminSaveProduct',{id,price:e.target.value});toast('บันทึกราคาแล้ว')}
- }catch(x){toast(x.message)}}
+  if(isTg){const on=!t.classList.contains('on');t.classList.add('busy');
+   try{await api('adminSaveProduct',{id,available:on});t.classList.toggle('on',on);r.classList.toggle('off',!on);p.IsAvailable=on}finally{t.classList.remove('busy')}}
+  else{await api('adminSaveProduct',{id,price:val});p.Price=+val;n.classList.remove('okf');void n.offsetWidth;n.classList.add('okf')}
+  end(true)}
+ catch(x){end(false);toast(x.message);r.classList.add('shake');setTimeout(()=>r.classList.remove('shake'),450);if(isPr)n.value=p.Price??''}}
 
 /* ===== Settings ===== */
 const FIELDS=[['ShopName','ชื่อร้าน','text'],['Welcome','ข้อความต้อนรับ','text'],['DeliveryFee','ค่าส่ง (บาท)','number'],['MaxKm','ระยะจัดส่งสูงสุด (กม.)','number'],['PromptPayId','PromptPay (เบอร์/เลขบัตร)','text']];
 async function renderSet(){
- try{S.set=await api('adminSettings')}catch(e){return toast(e.message)}
+ $('#view').innerHTML='<div class="row sk" style="height:56px"></div>'.repeat(6);
+ try{const s=await api('adminSettings');if(S.tab!=='set')return;S.set=s}
+ catch(e){if(S.tab==='set'){toast(e.message);failView('โหลดตั้งค่าไม่สำเร็จ',renderSet)}return}
  const s=S.set;
  $('#view').innerHTML=`<form class="form" id="sf">${FIELDS.map(([k,l,t])=>`<label>${l}</label><input name="${k}" type="${t}" inputmode="${t==='number'?'decimal':'text'}" value="${esc(s[k])}">`).join('')}
  <label>พิกัดร้าน (ใช้คำนวณระยะจัดส่ง)</label><div class="g"><input name="ShopLat" value="${esc(s.ShopLat)}" placeholder="ละติจูด"><input name="ShopLng" value="${esc(s.ShopLng)}" placeholder="ลองจิจูด"></div>
  <div class="act" style="padding:14px 0 0"><button type="button" class="btn sec" id="gps">${I.pin}ใช้ตำแหน่งปัจจุบัน</button><button class="btn pri">บันทึก</button></div>
  <div class="act" style="padding:24px 0 0"><button type="button" class="btn ghost" id="out">ออกจากระบบ</button></div></form>`;
- $('#gps').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{const f=$('#sf');f.ShopLat.value=p.coords.latitude.toFixed(6);f.ShopLng.value=p.coords.longitude.toFixed(6)},()=>toast('เปิดสิทธิ์ตำแหน่งก่อน'),{enableHighAccuracy:true});
+ $('#gps').onclick=e=>{const b=e.currentTarget,h=b.innerHTML,f=$('#sf'),back=()=>{b.innerHTML=h;b.disabled=false};b.disabled=true;b.innerHTML=SPIN+'กำลังหาตำแหน่ง…';
+  if(!navigator.geolocation){toast('อุปกรณ์นี้หาตำแหน่งไม่ได้');return back()}
+  navigator.geolocation.getCurrentPosition(p=>{f.ShopLat.value=p.coords.latitude.toFixed(6);f.ShopLng.value=p.coords.longitude.toFixed(6);b.innerHTML=CHECK+'ได้ตำแหน่งแล้ว';setTimeout(back,1200)},()=>{toast('เปิดสิทธิ์ตำแหน่งก่อน');back()},{enableHighAccuracy:true,timeout:10000})};
  $('#out').onclick=()=>{liff.logout();location.reload()};
- $('#sf').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{S.set=await api('adminSaveSettings',d);head();toast('บันทึกแล้ว')}catch(x){toast(x.message)}}}
+ $('#sf').onsubmit=async e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));f.classList.add('saving');
+  try{S.set=await withBtn(f.querySelector('.btn.pri'),'กำลังบันทึก…',()=>api('adminSaveSettings',d),'บันทึกแล้ว');head()}catch(x){toast(x.message)}finally{f.classList.remove('saving')}}}
 
 /* ===== Header / open switch / sound ===== */
 function head(){const on=String(S.set.IsOpen).toUpperCase()==='TRUE';$('#openSw').classList.toggle('on',on);$('#openTx').textContent=on?'เปิดร้าน':'ปิดร้าน';$('#shopName').textContent=S.set.ShopName||'LOCAL DRINK'}
 $('#openSw').onclick=async()=>{const on=String(S.set.IsOpen).toUpperCase()!=='TRUE';
  if(!on&&!(await ask({title:'ปิดรับออเดอร์?',body:'ลูกค้าจะสั่งไม่ได้จนกว่าจะเปิดร้านอีกครั้ง',tone:'p-wait',btns:[{t:'ปิดร้าน',c:'pri',v:1},{t:'กลับ',v:0}]})))return;
- try{S.set=await api('adminSaveSettings',{IsOpen:on?'TRUE':'FALSE'});head();toast(on?'เปิดร้านแล้ว':'ปิดร้านแล้ว')}catch(e){toast(e.message)}};
+ const sw=$('#openSw');sw.classList.add('busy');$('#openTx').innerHTML=SPIN+(on?' กำลังเปิด…':' กำลังปิด…');
+ try{S.set=await api('adminSaveSettings',{IsOpen:on?'TRUE':'FALSE'});toast(on?'เปิดร้านแล้ว':'ปิดร้านแล้ว')}catch(e){toast(e.message)}finally{sw.classList.remove('busy');head()}};
 let ac;function beep(){if(!S.snd)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();[880,1175,880].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.connect(g);g.connect(ac.destination);const t=ac.currentTime+i*.22;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.start(t);o.stop(t+.2)})}catch(_){}}
 const sndIcon=()=>$('#snd').textContent=S.snd?'🔔':'🔕';
 $('#snd').onclick=()=>{S.snd=!S.snd;localStorage.ad_snd=S.snd?'1':'0';sndIcon();if(S.snd)beep()};
@@ -268,6 +400,7 @@ async function init(){
   if(e.message==='NOT_OWNER')return gate(`<h2>บัญชีนี้ยังไม่ได้รับสิทธิ์เจ้าของร้าน</h2><p>นำรหัสนี้ไปใส่ใน Script Properties ชื่อ <b>OWNER_IDS</b></p><code>${esc(e.uid)}</code>`);
   return gate(`<h2>เข้าสู่ระบบไม่สำเร็จ</h2><p>${esc(e.message)}</p>`)}
  $('#gate').hidden=true;$('#app').hidden=false;head();sndIcon();
+ $('#view').innerHTML=skel();
  await loadOrders();renderOrders();
  setInterval(()=>{if(!document.hidden&&S.tab==='orders')loadOrders(true)},CFG.POLL_MS);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.tab==='orders')loadOrders(true)})}
