@@ -1,12 +1,17 @@
 <!DOCTYPE html><html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>LOCAL DRINK</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#FBF4E4">
-<link rel="apple-touch-icon" href="icon.png">
+<title>LOCAL DRINK</title><meta name="description" content="สั่งเครื่องดื่มออนไลน์ เดลิเวอรี่จาก LOCAL DRINK">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1D5A42">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LOCAL DRINK"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500&family=Prompt:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="style.css"></head><body>
 <main id="view"></main>
-<nav id="nav"><button data-t="shop" class="on">หน้าร้าน</button><button data-t="cart">ตะกร้า<i id="badge" hidden>0</i></button><button data-t="orders">คำสั่งซื้อ</button><button data-t="me">ฉัน</button></nav>
-<div id="sheet" hidden></div><div id="toast" hidden></div>
+<nav id="nav" aria-label="เมนูหลัก"><button data-t="shop" class="on">หน้าร้าน</button><button data-t="cart">ตะกร้า<i id="badge" hidden>0</i></button><button data-t="orders">ออเดอร์</button><button data-t="me">ฉัน</button></nav>
+<div id="sheet" hidden></div><div id="toast" hidden role="status"></div>
+<noscript>ต้องเปิดใช้งาน JavaScript</noscript>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="app.js"></script></body></html>
