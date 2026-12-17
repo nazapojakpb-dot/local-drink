@@ -96,6 +96,13 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .row input[type=number]{width:72px}
 .ed{border:0;background:#eaf1ef;border-radius:9px;padding:8px 10px;font-weight:600;flex:none}
 .sheet .form textarea,.sheet .form select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;font:inherit;color:inherit}
+.opt-g{border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 10px;background:#f6f9f8}
+.opt-g h4{margin:0 0 8px;font-size:14px}
+.opt-r{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.form .opt-r input{width:auto;min-width:0;flex:1}
+.form .opt-r input.oa{flex:none;width:92px}
+.opt-r .x{flex:none;border:0;background:#fbe9e7;color:var(--red);border-radius:10px;width:40px;height:44px;font-size:20px;font-weight:700;line-height:1}
+.opt-g .btn{min-height:40px;padding:8px 12px}
 .prev{display:block;width:140px;height:140px;object-fit:cover;border-radius:12px;margin:0 0 8px;background:var(--bg)}
 .pick{display:flex;gap:8px;margin-bottom:8px}
 
@@ -467,6 +474,9 @@ function drawProds(){
  filterProds()}
 function filterProds(){const q=S.q.trim().toLowerCase();document.querySelectorAll('.row[data-p]').forEach(r=>r.hidden=!!q&&!r.querySelector('.n').textContent.toLowerCase().includes(q))}
 
+const parseOpts=v=>{try{const o=typeof v==='string'?JSON.parse(v||'{}'):(v||{});return{sizes:Array.isArray(o.sizes)?o.sizes:[],toppings:Array.isArray(o.toppings)?o.toppings:[]}}catch(e){return{sizes:[],toppings:[]}}};
+const optRow=(g,x)=>`<div class="opt-r" data-g="${g}"><input class="on" type="text" maxlength="40" placeholder="${g==='sizes'?'ชื่อขนาด เช่น L':'ชื่อท็อปปิ้ง เช่น ไข่มุก'}" value="${esc(x.n||'')}"><input class="oa" type="number" inputmode="decimal" min="0" step="any" placeholder="+บาท" value="${x.add?esc(x.add):''}" aria-label="ราคาที่เพิ่ม"><button type="button" class="x" data-rm aria-label="ลบ">×</button></div>`;
+const optsJson=box=>{const g=k=>[...box.querySelectorAll(`.opt-r[data-g="${k}"]`)].map(r=>({n:r.querySelector('.on').value.trim(),add:Math.max(0,+r.querySelector('.oa').value||0)})).filter(x=>x.n);const sizes=g('sizes'),toppings=g('toppings');return sizes.length||toppings.length?JSON.stringify({sizes,toppings}):''};
 function fieldHtml(k,p,isNew){
  const v=p[k]??'',label=esc(LABEL[k]||k);
  if(k==='IsAvailable'){const on=isNew||isOn(v);return `<label>${label}</label><select name="${k}"><option value="TRUE" ${on?'selected':''}>พร้อมขาย</option><option value="FALSE" ${on?'':'selected'}>หมด / ปิดขาย</option></select>`}
@@ -474,6 +484,8 @@ function fieldHtml(k,p,isNew){
   <div class="pick"><button type="button" class="btn sec" data-pick>เลือกรูป / ถ่ายรูป</button><button type="button" class="btn ghost" data-noimg ${v?'':'hidden'}>เอารูปออก</button></div>
   <input type="file" accept="image/*" hidden><input name="${esc(k)}" type="url" value="${esc(v)}" placeholder="หรือวางลิงก์รูป">`;
  if(k===catCol()&&S.cats.length){const known=S.cats.some(c=>c.id===String(v));return `<label>${label}</label><select name="${esc(k)}"><option value="">- ไม่ระบุ -</option>${v&&!known?`<option value="${esc(v)}" selected>${esc(v)}</option>`:''}${S.cats.map(c=>`<option value="${esc(c.id)}" ${c.id===String(v)?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`}
+ if(k==='Options'){const o=parseOpts(v),grp=(g,t,add)=>`<div class="opt-g"><h4>${t}</h4><div data-list="${g}">${o[g].map(x=>optRow(g,x)).join('')}</div><button type="button" class="btn sec" data-addopt="${g}">+ ${add}</button></div>`;
+  return `<label>${label}</label><div data-opts>${grp('sizes','ขนาด (ราคาที่เพิ่มจากราคาปกติ)','เพิ่มขนาด')}${grp('toppings','ท็อปปิ้ง','เพิ่มท็อปปิ้ง')}<input type="hidden" name="${esc(k)}" value=""></div>`}
  if(/desc|detail|option|topping|size|note/i.test(k))return `<label>${label}</label><textarea name="${esc(k)}" rows="3" ${k==='Options'?`placeholder='{"sizes":[{"n":"M","add":0},{"n":"L","add":10}],"toppings":[{"n":"ไข่มุก","add":10}]}'`:''}>${esc(v)}</textarea>`;
  const num=/price|stock|qty|sort|order|cost/i.test(k)&&!/id$/i.test(k);
  return `<label>${label}</label><input name="${esc(k)}" ${num?'type="number" inputmode="decimal" min="0" step="any"':'type="text"'} value="${esc(v)}" ${k==='Name'||k==='Price'?'required':''}>`}
@@ -494,6 +506,14 @@ function editProd(id){
  const m=openSheet(`<h2>${isNew?'เพิ่มสินค้า':'แก้ไขสินค้า'}</h2><form class="form">${cols.map(k=>fieldHtml(k,p,isNew)).join('')}
   <div class="btns"><button class="btn pri" style="flex:none">${isNew?'เพิ่มสินค้า':'บันทึก'}</button>${isNew?'':'<button type="button" class="btn ghost" data-del>ลบสินค้านี้</button>'}<button type="button" class="btn sec" data-close>กลับ</button></div></form>`);
  const f=m.el.querySelector('form'),ic=imgCol(),prev=m.el.querySelector('.prev');
+ const ob=f.querySelector('[data-opts]');
+ if(ob){const hid=ob.querySelector('input[type=hidden]'),sync=()=>{hid.value=optsJson(ob)};
+  ob.addEventListener('input',sync);
+  ob.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
+  ob.addEventListener('click',e=>{const a=e.target.closest('[data-addopt]'),r=e.target.closest('[data-rm]');
+   if(a){const g=a.dataset.addopt,l=ob.querySelector(`[data-list="${g}"]`);l.insertAdjacentHTML('beforeend',optRow(g,{}));l.lastElementChild.querySelector('.on').focus()}
+   if(r){r.closest('.opt-r').remove();sync()}});
+  sync()}
  const initial=Object.fromEntries(new FormData(f));
  let image=null; // รูปที่เลือกไว้ รออัปโหลดตอนกดบันทึก
  if(prev){
