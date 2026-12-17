@@ -7,8 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500&family=Prompt:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css"></head><body>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="extra.css"></head><body>
+<div id="bar"></div><div id="offline" hidden>ออฟไลน์อยู่ · กำลังรอสัญญาณอินเทอร์เน็ต</div>
 <main id="view"></main>
+<div id="track" hidden role="button" aria-label="ติดตามออเดอร์"></div>
 <nav id="nav" aria-label="เมนูหลัก"><button data-t="shop" class="on">หน้าร้าน</button><button data-t="cart">ตะกร้า<i id="badge" hidden>0</i></button><button data-t="orders">ออเดอร์</button><button data-t="me">ฉัน</button></nav>
 <div id="sheet" hidden></div><div id="toast" hidden role="status"></div>
 <noscript>ต้องเปิดใช้งาน JavaScript</noscript>

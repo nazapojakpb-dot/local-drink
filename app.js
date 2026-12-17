@@ -10,7 +10,7 @@ const ORD={NEW:['รอร้านรับออเดอร์','wait'],CONFI
 const PAY={UNPAID:'ชำระปลายทาง',PENDING:'รอโอนเงิน',VERIFYING:'แจ้งโอนแล้ว รอตรวจสอบ',PAID:'ชำระแล้ว'},PM={COD:'เงินสดปลายทาง',PROMPTPAY:'PromptPay'};
 const ICON={shop:'<path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6"/>',cart:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.2"/><circle cx="17" cy="19" r="1.2"/>',orders:'<path d="M7 3h10a1 1 0 011 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 011-1zM9 8h6M9 12h6"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
 document.querySelectorAll('#nav button').forEach(b=>{b.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.dataset.t]}</svg>`)});
-async function api(action,data={}){ // text/plain หลีกเลี่ยง CORS preflight ของ GAS
+async function api0(action,data={}){ // text/plain หลีกเลี่ยง CORS preflight ของ GAS
   const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,idToken:S.tok,data})});
   const j=await r.json();
   if(!j.success){
@@ -30,10 +30,10 @@ async function init(){
     if(!liff.isLoggedIn()){liff.login();return}
     S.tok=liff.getIDToken();
     const [m,c,p]=await Promise.all([api('login',{}),api('categories'),api('products')]);
-    S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;save();go('shop');setInterval(()=>S.tab==='orders'&&!document.hidden&&loadOrders(true),20000);setTimeout(offerInstall,1500)
+    S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;save();go('shop');loadOrders(true);startPoll();setTimeout(offerInstall,1500)
   }catch(e){$('#view').innerHTML=`<div class=page-h><h1>เข้าสู่ระบบไม่สำเร็จ</h1><p class=mut>${esc(e.message)}</p><button class=btn onclick="liff.login()">เข้าสู่ระบบด้วย LINE</button></div>`}}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
-function go(t){S.tab=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+function go(t){S.tab=t;document.body.dataset.tab=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   const v=$('#view');v.classList.remove('in');void v.offsetWidth;v.classList.add('in');scrollTo(0,0);
   ({shop:()=>shop(),cart:()=>cart(),orders:()=>{orders();loadOrders()},me:()=>me()})[t]()}
 /* ----- shop ----- */
@@ -53,7 +53,7 @@ const val=n=>document.querySelector(`input[name=${n}]:checked`)?.value||'';
 function detail(i){const p=S.prods[i],o=p.Options||DEF;D={i,q:1};
   const seg=(n,arr,type='radio')=>`<div class=seg>${arr.map(([l,v,d])=>`<label><input type=${type} name=${n} value="${esc(v)}" ${d?'checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`;
   const sw=['ไม่หวาน','หวาน 25%','หวาน 50%','หวาน 75%','หวาน 100%'],ice=['ไม่ใส่น้ำแข็ง','น้ำแข็งน้อย','น้ำแข็งปกติ'];
-  sheet(`<h2>${esc(p.Name)}</h2><p class=mut>${esc(p.Description)}</p>
+  sheet(`${p.ImageURL?`<img class=x-dimg src="${esc(p.ImageURL)}" alt="" onerror="this.remove()">`:''}<h2>${esc(p.Name)}</h2><p class=mut>${esc(p.Description)}</p>
   <h3>ขนาด</h3>${seg('sz',o.sizes.map((s,k)=>[s.n+(+s.add?` +${+s.add}`:''),`${s.n}|${+s.add}`,k===0]))}
   <h3>ความหวาน</h3>${seg('sw',sw.map(s=>[s,s,s==='หวาน 50%']))}
   <h3>น้ำแข็ง</h3>${seg('ic',ice.map(s=>[s,s,s==='น้ำแข็งปกติ']))}
@@ -66,49 +66,150 @@ function calc(){$('#qv').textContent=D.q;$('#add').textContent='เพิ่ม�
 function dq(d){D.q=Math.min(50,Math.max(1,D.q+d));calc()}
 function addCart(i){const p=S.prods[i],tps=[...document.querySelectorAll('input[name=tp]:checked')].map(c=>c.value.split('|'));
   S.cart.push({pid:p.ProductID,name:p.Name,qty:D.q,opt:{size:val('sz').split('|')[0],sweet:val('sw'),ice:val('ic'),toppings:tps.map(t=>t[0])},note:$('#nt').value,unit:unitOf()});
-  save(true);closeSheet();toast('เพิ่มลงตะกร้าแล้ว')}
+  const rc=$('#add').getBoundingClientRect();save(true);closeSheet();fly(rc);toast('เพิ่มลงตะกร้าแล้ว')}
 /* ----- cart ----- */
 const total=()=>S.cart.reduce((a,i)=>a+i.unit*i.qty,0);
 function cart(){$('#view').innerHTML=`<div class=page-h><h1>ตะกร้า</h1></div>`+(S.cart.length?S.cart.map((i,x)=>`<div class=item id=ci${x}><b>${esc(i.name)}</b><br><small>${[i.opt.size,i.opt.sweet,i.opt.ice,...i.opt.toppings].map(esc).join(', ')}${i.note?`<br>หมายเหตุ: ${esc(i.note)}`:''}</small>
-  <div class=row><span class=step><button onclick="qty(${x},-1)" aria-label="ลดจำนวน">−</button><b>${i.qty}</b><button onclick="qty(${x},1)" aria-label="เพิ่มจำนวน">+</button></span><b>${baht(i.unit*i.qty)}</b></div></div>`).join('')+`<div class="row total"><span>รวม</span><b>${baht(total())}</b></div><small>ค่าจัดส่งคำนวณตอนยืนยันสั่งซื้อ</small><button class=btn onclick="checkout()">ดำเนินการสั่งซื้อ</button>`:`<div class=emptyv><div class=big>🧋</div><p>ตะกร้ายังว่างอยู่<br>เลือกเมนูที่ชอบได้เลย</p><button class=btn onclick="go('shop')">ดูเมนู</button></div>`)}
-function qty(x,d){const it=S.cart[x];if(!it)return;it.qty=Math.min(50,it.qty+d);if(it.qty<1){const el=$('#ci'+x);S.cart.splice(x,1);save();if(el){el.classList.add('out');setTimeout(cart,230)}else cart();return}save();cart()}
+  <div class=row><span class=step><button onclick="qty(${x},-1)" aria-label="ลดจำนวน">−</button><b>${i.qty}</b><button onclick="qty(${x},1)" aria-label="เพิ่มจำนวน">+</button></span><b>${baht(i.unit*i.qty)}</b></div></div>`).join('')+`<div class="row total"><span>ค่าสินค้า</span><b>${baht(total())}</b></div>${cartFoot()}`:`<div class=emptyv><div class=big>🧋</div><p>ตะกร้ายังว่างอยู่<br>เลือกเมนูที่ชอบได้เลย</p><button class=btn onclick="go('shop')">ดูเมนู</button></div>`)}
+function qty(x,d){const it=S.cart[x];if(!it)return;it.qty=Math.min(50,it.qty+d);if(it.qty<1){const el=$('#ci'+x);S.cart.splice(x,1);save();if(el){el.classList.add('out');setTimeout(cart,230)}else cart();return}save();cart();const pb=$('#ci'+x+' .step b');pb&&pb.classList.add('x-pop')}
 /* ----- checkout ----- */
 let map,mk;
-function checkout(){if(!S.cart.length)return;const c=S.me||{};S.pos=null;
+function checkout(){if(!S.cart.length)return;const c=S.me||{};S.pos=null;S.far=false;
   sheet(`<h2>จัดส่งที่ไหน</h2><p class=mut>ยอดสินค้า ${baht(total())} (ยังไม่รวมค่าส่ง)</p><div id=map></div><button class="btn ghost" style="margin-top:0" onclick="gps()">ใช้ตำแหน่งปัจจุบัน</button><p id=co class="mut center">แตะแผนที่เพื่อปักหมุด</p>
   <label class=f for=ph>เบอร์โทร</label><input id=ph type=tel inputmode=tel autocomplete=tel placeholder="08xxxxxxxx" value="${esc(c.Phone)}">
   <label class=f for=ad>ที่อยู่</label><input id=ad autocomplete=street-address placeholder="บ้านเลขที่ / รายละเอียดที่อยู่" value="${esc(c.Address)}">
   <label class=f for=lm>จุดสังเกต</label><input id=lm placeholder="เช่น หน้าเซเว่น" value="${esc(c.Landmark)}">
   <h3>ชำระเงิน</h3><div class=seg><label><input type=radio name=pm value=COD checked><span>เงินสดปลายทาง</span></label><label><input type=radio name=pm value=PROMPTPAY><span>PromptPay QR</span></label></div>
-  <button class=btn id=go onclick="place()">ยืนยันสั่งซื้อ</button>`);
+  <div class=box id=sum></div><button class=btn id=go onclick="place()">ยืนยันสั่งซื้อ</button>`);
   const sh=[+S.shop.ShopLat||13.7563,+S.shop.ShopLng||100.5018];map=L.map('map').setView(sh,14);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
-  map.on('click',e=>pin(e.latlng));setTimeout(()=>map&&map.invalidateSize(),350)} // กันแผนที่เทาเพราะ sheet กำลังเลื่อนขึ้น
-function pin(ll){if(!map)return;if(mk)mk.setLatLng(ll);else{mk=L.marker(ll,{draggable:true}).addTo(map);mk.on('dragend',()=>pin(mk.getLatLng()))}S.pos=ll;$('#co').textContent=`ปักหมุดแล้ว ${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`}
+  map.on('click',e=>pin(e.latlng));sum();setTimeout(()=>map&&map.invalidateSize(),350)} // กันแผนที่เทาเพราะ sheet กำลังเลื่อนขึ้น
+function pin(ll){if(!map)return;if(mk)mk.setLatLng(ll);else{mk=L.marker(ll,{draggable:true}).addTo(map);mk.on('dragend',()=>pin(mk.getLatLng()))}S.pos=ll;info(ll)}
 function gps(){navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const l={lat:p.coords.latitude,lng:p.coords.longitude};map.setView(l,16);pin(l)},()=>toast('ไม่อนุญาต GPS กรุณาปักหมุดเอง'),{enableHighAccuracy:true,timeout:10000}):toast('ไม่รองรับ GPS')}
-async function place(){if(!S.pos)return toast('กรุณาปักหมุดก่อน');if(!$('#ph').value||!$('#ad').value)return toast('กรอกเบอร์โทรและที่อยู่');
-  const b=$('#go');b.disabled=true;b.textContent='กำลังส่งออเดอร์…';S.key=S.key||crypto.randomUUID(); // Idempotency Key คงเดิมเมื่อลองส่งซ้ำ
+async function place(){if(!S.pos){const m=$('#map');m&&(m.classList.remove('x-shake'),void m.offsetWidth,m.classList.add('x-shake'));return toast('กรุณาปักหมุดก่อน')}
+  if(S.far)return toast('อยู่นอกระยะจัดส่ง กรุณาเลือกจุดอื่น');
+  if(!/^0\d{8,9}$/.test($('#ph').value.replace(/\D/g,''))){const p=$('#ph');p.classList.remove('x-shake');void p.offsetWidth;p.classList.add('x-shake');return toast('เบอร์โทรไม่ถูกต้อง')}
+  if(!$('#ad').value)return toast('กรอกที่อยู่จัดส่ง');
+  const b=$('#go');b.disabled=true;b.innerHTML='<i class=x-spin></i>กำลังส่งออเดอร์…';S.key=S.key||crypto.randomUUID(); // Idempotency Key คงเดิมเมื่อลองส่งซ้ำ
   try{const o=await api('createOrder',{key:S.key,items:S.cart.map(i=>({pid:i.pid,qty:i.qty,opt:i.opt,note:i.note})),phone:$('#ph').value,address:$('#ad').value,landmark:$('#lm').value,lat:S.pos.lat,lng:S.pos.lng,payment:val('pm')});
-    S.cart=[];S.key=null;save();S.me=Object.assign({},S.me,{Phone:$('#ph').value,Address:$('#ad').value,Landmark:$('#lm').value});
+    S.cart=[];S.key=null;save();loadOrders(true);S.me=Object.assign({},S.me,{Phone:$('#ph').value,Address:$('#ad').value,Landmark:$('#lm').value});
     closeSheet();const pp=o.PaymentMethod==='PROMPTPAY';
-    sheet(`<div class=center><div class=ok><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>สั่งซื้อสำเร็จ</h2><p class=mut>เลขที่ ${esc(o.OrderID)}</p></div>
+    sheet(`<div class=center><div class=ok><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>สั่งซื้อสำเร็จ</h2><p class=mut>เลขที่ ${esc(o.OrderID)}</p></div><div class=x-wrap>${stepper('NEW')}<p class="x-hint center">ร้านจะได้รับออเดอร์ทันที ติดตามสถานะได้ที่แถบด้านล่าง</p></div>
     <div class=box><div class=row><span>ค่าส่ง (ประมาณ ${esc(o.DistanceKm)} กม. แบบเส้นตรง)</span><b>${baht(o.DeliveryFee)}</b></div><div class="row total"><span>ยอดสุทธิ</span><b>${baht(o.Total)}</b></div></div>
     ${pp?`<div class=box><p>โอนเข้า PromptPay: <b>${esc(o.PromptPayId)}</b></p><p class=mut>โอน ${baht(o.Total)} (ตรวจชื่อบัญชีก่อนโอน)</p><button class="btn ghost" onclick="navigator.clipboard.writeText('${esc(o.PromptPayId)}').then(()=>toast('คัดลอกเลขแล้ว'))">คัดลอกเลข PromptPay</button><button class=btn onclick="notify('${esc(o.OrderID)}',this)">แจ้งว่าโอนเงินแล้ว</button></div>`:''}
     <button class="btn ${pp?'ghost':''}" onclick="closeSheet();go('orders')">ดูคำสั่งซื้อ</button>`)
-  }catch(e){toast(e.message);b.disabled=false;b.textContent='ยืนยันสั่งซื้อ'}}
-function notify(id,b){b.disabled=true;api('notifyPaid',{orderId:id}).then(()=>{toast('แจ้งโอนแล้ว');b.textContent='แจ้งโอนแล้ว รอร้านตรวจสอบ'}).catch(e=>{toast(e.message);b.disabled=false})}
-/* ----- orders / me ----- */
-function orders(){$('#view').innerHTML=`<div class=page-h><h1>คำสั่งซื้อ</h1></div><div id=ol>${'<div class="sk" style="height:92px;margin:10px 0"></div>'.repeat(3)}</div>`}
-async function loadOrders(quiet){try{S.orders=await api('orders');const el=$('#ol');if(!el||S.tab!=='orders')return;
-  el.innerHTML=S.orders.map(o=>{const [t,c]=ORD[o.OrderStatus]||[o.OrderStatus,''];return `<div class=ord><div class=row><b>${esc(o.OrderID)}</b><span class="pill ${c}">${esc(t)}</span></div><div class=row><span><small>${new Date(o.CreatedAt).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'})}</small><br>${esc(PM[o.PaymentMethod]||o.PaymentMethod)}, ${esc(PAY[o.PaymentStatus]||o.PaymentStatus)}</span><b>${baht(o.Total)}</b></div></div>`}).join('')||`<div class=emptyv><div class=big>🧾</div><p>ยังไม่มีคำสั่งซื้อ</p><button class=btn onclick="go('shop')">สั่งเครื่องดื่มแก้วแรก</button></div>`}catch(e){if(!quiet)toast(e.message)}}
+  }catch(e){toast(e.message);b.disabled=false;b.textContent='ยืนยันสั่งซื้อ';sum()}}
+/* ----- me ----- */
 function me(){const c=S.me||{};$('#view').innerHTML=`<div class=page-h><h1>ฉัน</h1></div><div class="box row" style="justify-content:flex-start"><img class=avatar src="${esc(c.PictureURL)}" alt="" onerror="this.style.visibility='hidden'"><b style="font-size:18px">${esc(c.DisplayName)}</b></div>
   <h3>ข้อมูลจัดส่ง</h3><input id=p1 type=tel inputmode=tel placeholder="เบอร์โทร" aria-label="เบอร์โทร" value="${esc(c.Phone)}"><input id=p2 placeholder="ที่อยู่" aria-label="ที่อยู่" value="${esc(c.Address)}"><input id=p3 placeholder="จุดสังเกต" aria-label="จุดสังเกต" value="${esc(c.Landmark)}">
-  <button class=btn onclick="saveMe()">บันทึก</button><button class="btn ghost" onclick="liff.logout();location.reload()">ออกจากระบบ</button>`}
+  <button class=btn onclick="saveMe()">บันทึก</button>${S.shop.ShopPhone?`<a class="btn ghost" href="tel:${esc(S.shop.ShopPhone)}">โทรหาร้าน</a>`:''}<button class="btn ghost" onclick="liff.logout();location.reload()">ออกจากระบบ</button>`}
 async function saveMe(){try{S.me=await api('saveCustomer',{phone:$('#p1').value,address:$('#p2').value,landmark:$('#p3').value});toast('บันทึกแล้ว')}catch(e){toast(e.message)}}
 /* ----- bottom sheet ----- */
-function sheet(h){const s=$('#sheet');s.innerHTML=`<div role=dialog aria-modal=true><span class=grab></span><button class=x onclick="closeSheet()" aria-label="ปิด">✕</button>${h}</div>`;s.hidden=false;document.body.style.overflow='hidden';s.onclick=e=>{if(e.target===s)closeSheet()}}
-function closeSheet(){const s=$('#sheet');s.hidden=true;s.onchange=null;document.body.style.overflow='';if(map){map.remove();map=mk=null}}
+function sheet(h){const s=$('#sheet');s.innerHTML=`<div role=dialog aria-modal=true><span class=grab></span><button class=x onclick="closeSheet()" aria-label="ปิด">✕</button>${h}</div>`;s.hidden=false;document.body.classList.add('x-sheet');document.body.style.overflow='hidden';s.onclick=e=>{if(e.target===s)closeSheet()}}
+function closeSheet(){const s=$('#sheet');s.hidden=true;s.onchange=null;S.det=null;s.dataset.k='';document.body.classList.remove('x-sheet');document.body.style.overflow='';if(map){map.remove();map=mk=null}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+/* ===== v2: ANIMATION / ORDER TRACKING ===== */
+let ap=0;
+const bar=on=>{const b=$('#bar');if(!b)return;ap=Math.max(0,ap+(on?1:-1));
+  if(ap>0){b.classList.remove('done');b.classList.add('on')}else{b.classList.add('done');setTimeout(()=>{if(!ap)b.classList.remove('on','done')},350)}};
+async function api(a,d={},quiet){if(!quiet)bar(1);try{return await api0(a,d)}finally{if(!quiet)bar(0)}}
+const STEPS=[['NEW','รอร้านรับ'],['ACCEPTED','รับออเดอร์'],['PREPARING','กำลังทำ'],['DELIVERING','กำลังส่ง'],['DONE','สำเร็จ']],IC=['⏳','✅','🧋','🛵','🎉'];
+const HINT={NEW:'ร้านกำลังตรวจสอบออเดอร์ของคุณ',ACCEPTED:'ร้านรับออเดอร์แล้ว เตรียมทำเครื่องดื่มให้เร็วๆ นี้',PREPARING:'กำลังทำเครื่องดื่มให้คุณ 🧋',DELIVERING:'กำลังนำส่ง เตรียมรับได้เลย 🛵',DONE:'ส่งสำเร็จ ขอบคุณที่อุดหนุนนะ 💚'};
+const ACTIVE=['NEW','ACCEPTED','PREPARING','DELIVERING'];
+const nst=s=>({CONFIRMED:'ACCEPTED',COMPLETED:'DONE'}[s]||s),sid=id=>String(id).split('-').pop();
+const when=t=>new Date(t).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'}),hm=t=>new Date(t).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+const ago=t=>{const m=Math.floor((Date.now()-new Date(t))/6e4);return m<1?'เมื่อสักครู่':m<60?m+' นาทีที่แล้ว':Math.floor(m/60)+' ชม. '+m%60+' นาทีที่แล้ว'};
+const optLine=s=>{try{const o=JSON.parse(s||'{}');return [o.size,o.sweet,o.ice,...(o.toppings||[])].filter(Boolean).join(' · ')}catch(_){return ''}};
+const cp=(v,m)=>navigator.clipboard?navigator.clipboard.writeText(v).then(()=>toast(m||'คัดลอกแล้ว'),()=>toast('คัดลอกไม่ได้')):toast('คัดลอกไม่ได้');
+const kmD=(a,b,c,d)=>{const t=x=>x*Math.PI/180,h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*6371*Math.asin(Math.sqrt(h))};
+const hasFee=()=>S.shop.DeliveryFee!==undefined&&S.shop.DeliveryFee!=='',fee=()=>+S.shop.DeliveryFee||0;
+
+/* ปุ่ม: กำลังทำ (หมุน) -> สำเร็จ (✓ เขียว) */
+async function busy(b,tx,fn){const h=b.innerHTML;b.disabled=true;b.classList.add('x-busy');b.innerHTML=`<i class=x-spin></i>${tx}`;
+  try{const r=await fn();b.classList.replace('x-busy','x-ok');b.innerHTML='✓ สำเร็จ';return r}
+  catch(e){b.classList.remove('x-busy');b.innerHTML=h;b.disabled=false;throw e}}
+/* แก้วบินเข้าตะกร้า */
+function fly(r){const t=$('#nav [data-t=cart]');if(!t||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const e=document.createElement('div'),a=t.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;e.className='x-fly';e.textContent='🧋';e.style.cssText=`left:${x}px;top:${y}px`;document.body.appendChild(e);
+  requestAnimationFrame(()=>{e.style.transform=`translate(${a.left+a.width/2-x}px,${a.top+a.height/2-y}px) scale(.35)`;e.style.opacity='.25'});setTimeout(()=>e.remove(),750)}
+document.addEventListener('load',e=>{if(e.target.tagName==='IMG')e.target.classList.add('x-loaded')},true);
+const net=()=>{const o=$('#offline');if(o)o.hidden=navigator.onLine};addEventListener('online',net);addEventListener('offline',net);net();
+const navH=()=>document.documentElement.style.setProperty('--navh',($('#nav').offsetHeight||64)+'px');navH();addEventListener('resize',navH);
+
+/* ตัวติดตามสถานะ 5 ขั้น */
+function stepper(st,compact){if(st==='CANCELLED')return '<div class=x-cancel>✕ ยกเลิกแล้ว</div>';
+  const k=Math.max(0,STEPS.findIndex(s=>s[0]===st)),done=st==='DONE';
+  return `<div class="x-steps${compact?' c':''}">${STEPS.map(([s,l],i)=>{const c=i<k||(done&&i===k)?'past':i===k?'now':'';return `<div class="x-s ${c}"><b>${c==='past'?'✓':c==='now'?IC[i]:''}</b><span>${l}</span></div>`}).join('')}</div>`}
+
+/* ----- cart footer / checkout summary ----- */
+function cartFoot(){const open=S.shop.IsOpen!=='FALSE';
+  return (hasFee()?`<div class=row><span>ค่าส่ง (ประมาณ)</span><b>${baht(fee())}</b></div><div class="row total"><span>ยอดโดยประมาณ</span><b>${baht(total()+fee())}</b></div>`:'')
+   +`<small>${hasFee()?'ค่าส่งจะยืนยันอีกครั้งตอนสั่งซื้อ':'ค่าจัดส่งคำนวณตอนยืนยันสั่งซื้อ'}</small>`+(open?'':'<div class=x-warn>ร้านปิดอยู่ ยังสั่งซื้อไม่ได้</div>')
+   +`<button class=btn ${open?'':'disabled'} onclick="checkout()">ดำเนินการสั่งซื้อ</button>`}
+function sum(){const b=$('#sum');if(!b)return;if(!hasFee()){b.hidden=true;return}
+  const f=fee();b.innerHTML=`<div class=row><span>ค่าสินค้า</span><b>${baht(total())}</b></div><div class=row><span>ค่าส่ง</span><b>${S.pos?baht(f):'คำนวณหลังปักหมุด'}</b></div><div class="row total"><span>ยอดสุทธิ</span><b>${baht(total()+(S.pos?f:0))}</b></div>`;
+  const g=$('#go');if(g&&!g.disabled)g.textContent='ยืนยันสั่งซื้อ'+(S.pos?' · '+baht(total()+f):'')}
+function info(ll){const s=S.shop,d=(s.ShopLat&&s.ShopLng)?kmD(+s.ShopLat,+s.ShopLng,ll.lat,ll.lng):null,mx=+s.MaxKm||Infinity;
+  S.far=d!==null&&d>mx;const co=$('#co');co.classList.remove('x-bad','x-good');co.classList.add(S.far?'x-bad':'x-good');
+  co.textContent=d===null?'ปักหมุดแล้ว':S.far?`ไกลเกินระยะจัดส่ง (${d.toFixed(1)} กม. / สูงสุด ${mx} กม.)`:`ปักหมุดแล้ว · ห่างจากร้านประมาณ ${d.toFixed(1)} กม.`;sum()}
+
+/* ----- orders ----- */
+function ordCard(o,k,anim){const st=o.OrderStatus,[t,c]=ORD[st]||[st,''],its=o.items||[],live=ACTIVE.includes(st);
+  const names=its.slice(0,2).map(i=>`${esc(i.name)} ×${i.qty}`).join(', ')+(its.length>2?` +${its.length-2}`:'');
+  const warn=o.PaymentMethod==='PROMPTPAY'&&o.PaymentStatus==='PENDING'&&st!=='CANCELLED';
+  return `<div class="ord x-ord${anim?' x-in':''}${S.pulse===o.OrderID?' x-flash':''}" style="--d:${Math.min(k,6)*50}ms" onclick="orderSheet('${esc(o.OrderID)}')">
+  <div class=row><b>#${esc(sid(o.OrderID))}</b><span class="pill ${c}">${esc(t)}</span></div>${stepper(st,!live)}${live?`<p class=x-hint>${HINT[st]}</p>`:''}
+  <div class=x-names>${names}</div>${warn?'<div class=x-warn>⚠️ ยังไม่ได้โอน แตะเพื่อดูวิธีชำระเงิน</div>':''}
+  <div class=row><span><small>${when(o.CreatedAt)}</small><br>${esc(PM[o.PaymentMethod]||o.PaymentMethod)}, ${esc(PAY[o.PaymentStatus]||o.PaymentStatus)}</span><b>${baht(o.Total)}</b></div></div>`}
+function renderOrders(anim){const el=$('#ol');if(!el||S.tab!=='orders')return;
+  el.innerHTML=S.orders.map((o,k)=>ordCard(o,k,anim)).join('')||`<div class=emptyv><div class=big>🧾</div><p>ยังไม่มีคำสั่งซื้อ</p><button class=btn onclick="go('shop')">สั่งเครื่องดื่มแก้วแรก</button></div>`;S.pulse=null}
+function orders(){$('#view').innerHTML=`<div class="page-h x-h"><h1>คำสั่งซื้อ</h1><button id=rf class=x-rf onclick="loadOrders()" aria-label="รีเฟรช">↻</button></div><div id=ol>${S.ost?'':'<div class="sk" style="height:132px;margin:10px 0"></div>'.repeat(3)}</div>`;if(S.ost)renderOrders(true)}
+async function loadOrders(quiet){const rf=$('#rf');rf&&rf.classList.add('x-turn');
+  try{const list=await api('orders',{},quiet),prev=S.ost,now={};list.forEach(o=>now[o.OrderID]=nst(o.OrderStatus));
+    if(prev)list.forEach(o=>{const a=prev[o.OrderID],b=now[o.OrderID];if(a&&a!==b){S.pulse=o.OrderID;toast(`#${sid(o.OrderID)} · ${(ORD[b]||[b])[0]}`);navigator.vibrate&&navigator.vibrate(b==='DELIVERING'||b==='DONE'?[120,60,120]:80)}});
+    const sg=JSON.stringify(list),ch=sg!==S.sig;S.sig=sg;S.ost=now;S.orders=list;renderTrack();
+    if(ch||!quiet)renderOrders(false);
+    if(ch&&S.det&&!$('#sheet').hidden&&$('#sheet').dataset.k==='ord')orderSheet(S.det)
+  }catch(e){if(!quiet)toast(e.message);const el=$('#ol');if(el&&!S.ost)el.innerHTML='<p class=empty>โหลดไม่สำเร็จ <button class=btn onclick="loadOrders()">ลองใหม่</button></p>'}
+  finally{rf&&rf.classList.remove('x-turn')}}
+function renderTrack(){const t=$('#track'),act=S.orders.filter(o=>ACTIVE.includes(o.OrderStatus)),a=act[0];
+  document.body.classList.toggle('x-has',!!a);if(!a){t.hidden=true;return}
+  const k=STEPS.findIndex(s=>s[0]===a.OrderStatus);t.hidden=false;
+  t.innerHTML=`<span class=x-ti>${IC[k]||'🧋'}</span><div><b>#${esc(sid(a.OrderID))} · ${esc((ORD[a.OrderStatus]||[''])[0])}${act.length>1?` (+${act.length-1})`:''}</b><small>${HINT[a.OrderStatus]||''}</small></div><em>›</em><i class=x-bar><u style="width:${(k+1)/STEPS.length*100}%"></u></i>`;
+  t.onclick=()=>orderSheet(a.OrderID)}
+function startPoll(){S.last=Date.now();
+  setInterval(()=>{if(document.hidden||!S.me)return;if(S.tab==='orders'||S.orders.some(o=>ACTIVE.includes(o.OrderStatus)))loadOrders(true)},12000);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden||!S.me)return;loadOrders(true);if(Date.now()-S.last>18e4)refreshShop()})}
+async function refreshShop(){try{const [m,p]=await Promise.all([api('login',{},1),api('products',{},1)]);S.shop=m.shop;S.prods=p;S.last=Date.now();if(S.tab==='shop'&&$('#sheet').hidden)shop()}catch(_){}}
+
+/* ----- order detail sheet ----- */
+function orderSheet(id){const o=S.orders.find(x=>x.OrderID===id);if(!o)return;
+  const s=$('#sheet');if(S.det===id&&s.dataset.k==='ord'&&!s.hidden){const b=$('#sheet .x-body');if(b){b.innerHTML=orderBody(o);return}}
+  sheet(`<div class=x-body>${orderBody(o)}</div>`);S.det=id;s.dataset.k='ord'}
+function orderBody(o){const id=esc(o.OrderID),st=o.OrderStatus,[t,c]=ORD[st]||[st,''],live=ACTIVE.includes(st),pp=o.PaymentMethod==='PROMPTPAY',pid=S.shop.PromptPayId;
+  const lg=(o.logs&&o.logs.length?o.logs:[{s:'NEW',t:o.CreatedAt}]).slice().sort((a,b)=>new Date(a.t)-new Date(b.t));
+  const pay=pp&&st!=='CANCELLED'&&['PENDING','VERIFYING'].includes(o.PaymentStatus)?`<div class=box><p>โอนเข้า PromptPay: <b>${esc(pid||'-')}</b></p><p class=mut>ยอดที่ต้องโอน ${baht(o.Total)}</p>${pid?`<button class="btn ghost" onclick="cp(S.shop.PromptPayId,'คัดลอกเลขแล้ว')">คัดลอกเลข PromptPay</button>`:''}${o.PaymentStatus==='PENDING'?`<button class=btn onclick="notify('${id}',this)">แจ้งว่าโอนเงินแล้ว</button>`:'<div class=x-info>✓ แจ้งโอนแล้ว รอร้านตรวจสอบ</div>'}</div>`:'';
+  return `<div class=x-top><div><h2 style="margin:0">ออเดอร์ #${esc(sid(o.OrderID))}</h2><small class=mut>${when(o.CreatedAt)} · ${ago(o.CreatedAt)}</small></div><span class="pill ${c}">${esc(t)}</span></div>
+  <div class=x-wrap>${stepper(st)}${HINT[st]?`<p class="x-hint center">${HINT[st]}</p>`:''}</div>${pay}
+  <h3>ความคืบหน้า</h3><ul class=x-tl>${lg.map((l,i)=>`<li class="${i===lg.length-1?'cur':''}"><b></b><span>${esc((ORD[l.s]||[l.s])[0])}</span><small>${hm(l.t)}</small></li>`).join('')}</ul>
+  <h3>รายการ</h3><div class=box>${(o.items||[]).map(i=>`<div class=x-it><div><b>${esc(i.name)}</b> × ${i.qty}<small>${esc(optLine(i.opt))}${i.note?`<br>หมายเหตุ: ${esc(i.note)}`:''}</small></div><b>${baht(i.total)}</b></div>`).join('')}
+   <div class=row><span>ค่าสินค้า</span><b>${baht(o.Subtotal)}</b></div><div class=row><span>ค่าส่ง</span><b>${baht(o.DeliveryFee)}</b></div><div class="row total"><span>ยอดสุทธิ</span><b>${baht(o.Total)}</b></div></div>
+  <h3>จัดส่งที่</h3><div class=box><p>${esc(o.Address)}</p>${o.Landmark?`<p class=mut>จุดสังเกต: ${esc(o.Landmark)}</p>`:''}<p class=mut>โทร ${esc(o.Phone)}</p></div>
+  <h3>การชำระเงิน</h3><div class=box><div class=row><span>${esc(PM[o.PaymentMethod]||o.PaymentMethod)}</span><b>${esc(PAY[o.PaymentStatus]||o.PaymentStatus)}</b></div></div>
+  <div class=x-acts>${st==='NEW'?`<button class="btn ghost x-danger" onclick="cancelOrd('${id}',this)">ยกเลิกออเดอร์</button>`:''}${S.shop.ShopPhone&&live?`<a class="btn ghost" href="tel:${esc(S.shop.ShopPhone)}">โทรหาร้าน</a>`:''}<button class="btn ${live?'ghost':''}" onclick="reorder('${id}')">สั่งซ้ำ</button><button class="btn ghost" onclick="cp('${id}','คัดลอกเลขออเดอร์แล้ว')">คัดลอกเลขออเดอร์</button></div>`}
+function cancelOrd(id,b){
+  if(!b.dataset.arm){b.dataset.arm=1;b.dataset.h=b.textContent;b.textContent='แตะอีกครั้งเพื่อยืนยันยกเลิก';b.classList.add('armed');
+    setTimeout(()=>{if(b.isConnected&&b.dataset.arm&&!b.disabled){delete b.dataset.arm;b.textContent=b.dataset.h;b.classList.remove('armed')}},4000);return}
+  busy(b,'กำลังยกเลิก…',()=>api('cancelOrder',{orderId:id})).then(()=>{toast('ยกเลิกออเดอร์แล้ว');return loadOrders(true)}).catch(e=>{toast(e.message);delete b.dataset.arm;loadOrders(true)})}
+function reorder(id){const o=S.orders.find(x=>x.OrderID===id);if(!o)return;let n=0,sk=0;
+  (o.items||[]).forEach(it=>{const p=S.prods.find(x=>x.ProductID===it.pid);if(!p||!p.IsAvailable){sk++;return}
+    let op={};try{op=JSON.parse(it.opt||'{}')}catch(_){}
+    const cfg=p.Options||DEF,sz=cfg.sizes.find(s=>s.n===op.size)||cfg.sizes[0],tps=(op.toppings||[]).map(nm=>(cfg.toppings||[]).find(t=>t.n===nm)).filter(Boolean);
+    S.cart.push({pid:p.ProductID,name:p.Name,qty:Math.min(50,+it.qty||1),opt:{size:sz.n,sweet:op.sweet||'หวาน 50%',ice:op.ice||'น้ำแข็งปกติ',toppings:tps.map(t=>t.n)},note:it.note||'',unit:+p.Price+(+sz.add||0)+tps.reduce((a,t)=>a+(+t.add||0),0)});n++});
+  if(!n)return toast('เมนูในออเดอร์นี้หมดหรือปิดขายแล้ว');
+  save(true);closeSheet();toast(`เพิ่ม ${n} รายการลงตะกร้าแล้ว`+(sk?` (ข้าม ${sk} รายการที่หมด)`:''));go('cart')}
+function notify(id,b){busy(b,'กำลังแจ้ง…',()=>api('notifyPaid',{orderId:id})).then(()=>{toast('แจ้งโอนแล้ว');setTimeout(()=>{b.innerHTML='แจ้งโอนแล้ว รอร้านตรวจสอบ';b.classList.remove('x-ok')},900);loadOrders(true)}).catch(e=>toast(e.message))}
+
 /* ===== PWA INSTALL ===== */
 let dip=null;
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://');

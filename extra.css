@@ -1,0 +1,92 @@
+/* ===== extra.css : อนิเมชั่น / ตัวติดตามออเดอร์ (โหลดต่อจาก style.css) ===== */
+:root{--x-pri:#1D5A42;--x-pri2:#2f8a66;--x-ink:#10241c;--x-mut:#6b7c75;--x-line:#dfe7e3;--x-bad:#c73a2b;--x-warn:#b4531a}
+@keyframes x-fade{from{opacity:0}to{opacity:1}}
+@keyframes x-rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes x-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes x-spin{to{transform:rotate(360deg)}}
+@keyframes x-ping{0%{box-shadow:0 0 0 0 rgba(29,90,66,.45)}70%,100%{box-shadow:0 0 0 9px rgba(29,90,66,0)}}
+@keyframes x-flow{to{background-position:16px 0}}
+@keyframes x-pop{0%{transform:scale(1)}40%{transform:scale(1.4)}100%{transform:scale(1)}}
+@keyframes x-flash{0%{box-shadow:0 0 0 3px var(--x-pri2)}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes x-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@keyframes x-draw{to{stroke-dashoffset:0}}
+@keyframes x-load{0%{width:0}20%{width:35%}60%{width:75%}100%{width:92%}}
+@keyframes x-bob{50%{transform:translateY(-3px)}}
+@keyframes x-show{to{opacity:1}}
+
+/* แถบโหลดด้านบน */
+#bar{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--x-pri2),#59d9a2);z-index:300;opacity:0;transition:opacity .3s;pointer-events:none}
+#bar.on{opacity:1;animation:x-load 10s cubic-bezier(.1,.6,.2,1) forwards}
+#bar.done{animation:none;width:100%;transition:width .25s,opacity .3s}
+#offline{position:fixed;top:0;left:0;right:0;z-index:290;background:#333;color:#fff;text-align:center;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;font-size:13px;animation:x-fade .2s}
+
+/* sheet / toast / รูป */
+#sheet:not([hidden]){animation:x-fade .2s both}
+#sheet:not([hidden])>div{animation:x-rise .32s cubic-bezier(.2,.8,.2,1) both}
+#toast:not([hidden]){animation:x-fade .2s both}
+.pic img{opacity:0;transition:opacity .35s;animation:x-show .01s 4s forwards}.pic img.x-loaded{opacity:1}
+.x-dimg{width:100%;height:170px;object-fit:cover;border-radius:14px;margin-bottom:10px;background:#eef3f1}
+.card:active{transform:scale(.97);transition:transform .1s}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn{transition:background .2s,transform .1s}
+
+/* ปุ่มสถานะ */
+.x-spin{display:inline-block;width:15px;height:15px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:x-spin .7s linear infinite;vertical-align:-3px;margin-right:8px}
+.btn.x-busy{pointer-events:none;opacity:.9}
+.btn.x-ok{background:#1d8a4e!important;color:#fff!important;border-color:#1d8a4e!important}
+.btn.armed{background:var(--x-bad)!important;color:#fff!important}
+.x-pop{display:inline-block;animation:x-pop .3s}
+.x-fly{position:fixed;z-index:400;font-size:28px;margin:-14px 0 0 -14px;pointer-events:none;transition:transform .7s cubic-bezier(.5,-.3,.8,.5),opacity .7s}
+.x-shake{animation:x-shake .4s}
+.x-good{color:#1d8a4e}.x-bad{color:var(--x-bad)}
+.x-warn{margin:8px 0;padding:8px 12px;border-radius:10px;background:#fff1e0;color:var(--x-warn);font-size:13px;font-weight:600}
+.x-info{margin-top:8px;padding:8px 12px;border-radius:10px;background:#e3f3ea;color:#146a3a;font-weight:600;font-size:14px}
+.x-h{display:flex;align-items:center;justify-content:space-between}
+.x-rf{border:0;background:none;font-size:22px;color:var(--x-pri);padding:6px 10px;border-radius:50%}
+.x-rf.x-turn{animation:x-spin .7s linear infinite}
+.ok path{stroke-dasharray:30;stroke-dashoffset:30;animation:x-draw .5s .15s forwards}
+
+/* ตัวติดตามสถานะ */
+.x-steps{display:flex;padding:14px 0 6px}
+.x-s{flex:1;position:relative;text-align:center;font-size:11px;color:#8a9a95;min-width:0}
+.x-s b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#d9e2de;margin:0 auto 5px;position:relative;z-index:1;color:#fff;font-size:13px;transition:background .4s}
+.x-s:before{content:"";position:absolute;top:11px;left:-50%;width:100%;height:2px;background:#d9e2de}
+.x-s:first-child:before{display:none}
+.x-s.past b{background:var(--x-pri)}
+.x-s.past:before,.x-s.now:before{background:var(--x-pri)}
+.x-s.now{color:var(--x-ink);font-weight:600}
+.x-s.now b{background:#fff;border:2px solid var(--x-pri);animation:x-ping 1.6s infinite}
+.x-s.now:before{background:repeating-linear-gradient(90deg,var(--x-pri) 0 8px,var(--x-pri2) 8px 16px);background-size:16px 2px;animation:x-flow .8s linear infinite}
+.x-steps.c{padding:8px 0 2px}.x-steps.c .x-s span{display:none}.x-steps.c .x-s b{width:16px;height:16px;font-size:10px;margin:0 auto}.x-steps.c .x-s:before{top:7px}.x-steps.c .x-s.now b{animation:none}
+.x-cancel{margin:8px 0;color:var(--x-bad);font-weight:600}
+.x-hint{margin:4px 0 8px;color:var(--x-mut);font-size:13px}
+.x-names{margin:4px 0 8px;font-size:14px}
+.x-ord{cursor:pointer;transition:transform .12s}.x-ord:active{transform:scale(.99)}
+.x-ord.x-in{animation:x-up .4s var(--d,0ms) both}
+.x-ord.x-flash{animation:x-flash 1.2s ease-out}
+
+/* รายละเอียดออเดอร์ */
+.x-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-right:34px}
+.x-wrap{margin:6px 0}
+.x-tl{list-style:none;margin:6px 0 4px;padding:0}
+.x-tl li{display:flex;align-items:baseline;gap:10px;position:relative;padding:0 0 10px 20px;font-size:14px}
+.x-tl li b{position:absolute;left:3px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--x-pri)}
+.x-tl li:after{content:"";position:absolute;left:7px;top:15px;bottom:-1px;width:1px;background:var(--x-line)}
+.x-tl li:last-child:after{display:none}
+.x-tl li.cur span{font-weight:700}.x-tl li.cur b{animation:x-ping 1.6s infinite}
+.x-tl small{margin-left:auto;color:var(--x-mut)}
+.x-it{display:flex;justify-content:space-between;gap:10px;padding:4px 0}.x-it small{display:block;color:var(--x-mut)}
+.x-acts{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+
+/* แถบติดตามออเดอร์ลอย */
+#track{position:fixed;left:12px;right:12px;max-width:560px;margin-inline:auto;bottom:calc(var(--navh,64px) + 10px);z-index:40;display:flex;align-items:center;gap:12px;padding:10px 14px 14px;border-radius:16px;background:var(--x-ink);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;animation:x-rise .4s both}
+#track[hidden]{display:none}
+#track small{display:block;color:#b9cfc6;font-size:12px}
+#track em{margin-left:auto;font-style:normal;font-size:22px;opacity:.7}
+.x-ti{font-size:24px;animation:x-bob 1.4s infinite}
+.x-bar{position:absolute;left:14px;right:14px;bottom:5px;height:3px;background:rgba(255,255,255,.18);border-radius:3px;overflow:hidden}
+.x-bar u{display:block;height:100%;background:#59d9a2;transition:width .6s}
+body.x-sheet #track,body[data-tab=orders] #track,body.gate #track{display:none}
+body.x-has #view{padding-bottom:90px}
+
+@media (prefers-reduced-motion:reduce){*:not(.x-spin):not(.x-turn),*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
