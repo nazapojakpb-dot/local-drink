@@ -163,11 +163,10 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;st
 <div id="toast" hidden></div>
 <div id="dlg" class="dim" hidden></div>
 
-<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
 /* ===== CONFIG (ใช้ค่าเดียวกับฝั่งลูกค้า) ===== */
-const CFG={LIFF_ID:'2013203664-T6YI74D4',API:'https://script.google.com/macros/s/AKfycbyp4V70WDv3L7Z6tB3rc79TVqOzd7iP7cL1sfgXhnKeNYcIelhTsXGFY6FvNg53z_mg/exec',POLL_MS:15000};
-const S={tab:'orders',f:'new',orders:[],stats:{cnt:0,sales:0},prods:[],cols:[],cats:[],q:'',set:{},tok:null,seen:null,snd:localStorage.ad_snd!=='0',busy:false};
+const CFG={API:'https://script.google.com/macros/s/AKfycbyp4V70WDv3L7Z6tB3rc79TVqOzd7iP7cL1sfgXhnKeNYcIelhTsXGFY6FvNg53z_mg/exec',POLL_MS:15000};
+const S={tab:'orders',f:'new',orders:[],stats:{cnt:0,sales:0},prods:[],cols:[],cats:[],q:'',set:{},tok:localStorage.ad_tok||null,nm:localStorage.ad_nm||'',seen:null,snd:localStorage.ad_snd!=='0',busy:false};
 const $=s=>document.querySelector(s),baht=n=>'฿'+Number(n||0).toLocaleString();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)};
@@ -191,12 +190,11 @@ const I={tel:'<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5
 
 /* ===== API ===== */
 async function api(action,data={}){
- const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,idToken:S.tok,data})});
+ const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,token:S.tok,data})});
  const j=await r.json();
  if(!j.success){
   const e=j.error||'เกิดข้อผิดพลาด';
-  if(e.startsWith('NOT_OWNER:'))throw Object.assign(new Error('NOT_OWNER'),{uid:e.slice(10)});
-  if(/LINE Token|ไม่พบการเข้าสู่ระบบ/.test(e)){try{liff.logout()}catch(_){}liff.login({redirectUri:location.href});throw new Error('เซสชันหมดอายุ กำลังเข้าสู่ระบบใหม่…')}
+  if(e==='UNAUTHORIZED'){clearAuth();showLogin('เซสชันไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่');throw new Error('UNAUTHORIZED')}
   throw new Error(e)}
  return j.data}
 
@@ -425,11 +423,11 @@ async function renderSet(){
  <div class="act" style="padding:24px 0 0"><button type="button" class="btn ghost" id="out">ออกจากระบบ</button></div></form>`;
  $('#gps').onclick=e=>{const b=e.currentTarget,h=b.innerHTML,f=$('#sf'),back=()=>{b.innerHTML=h;b.disabled=false};b.disabled=true;b.innerHTML=SPIN+'กำลังหาตำแหน่ง…';
   navigator.geolocation.getCurrentPosition(p=>{f.ShopLat.value=p.coords.latitude.toFixed(6);f.ShopLng.value=p.coords.longitude.toFixed(6);b.innerHTML=CHECK+'ได้ตำแหน่งแล้ว';setTimeout(back,1200)},()=>{toast('เปิดสิทธิ์ตำแหน่งก่อน');back()},{enableHighAccuracy:true})};
- $('#out').onclick=()=>{liff.logout();location.reload()};
+ $('#out').onclick=()=>{api('adminLogout').catch(()=>{});clearAuth();location.reload()};
  $('#sf').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{S.set=await withBtn(e.target.querySelector('.btn.pri'),'กำลังบันทึก…',()=>api('adminSaveSettings',d),'บันทึกแล้ว');head()}catch(x){toast(x.message)}}}
 
 /* ===== Header / open switch / sound ===== */
-function head(){const on=String(S.set.IsOpen).toUpperCase()==='TRUE';$('#openSw').classList.toggle('on',on);$('#openTx').textContent=on?'เปิดร้าน':'ปิดร้าน';$('#shopName').textContent=S.set.ShopName||'LOCAL DRINK'}
+function head(){const on=String(S.set.IsOpen).toUpperCase()==='TRUE';$('#openSw').classList.toggle('on',on);$('#openTx').textContent=on?'เปิดร้าน':'ปิดร้าน';$('#shopName').textContent=S.nm||S.set.ShopName||'LOCAL DRINK'}
 $('#openSw').onclick=async()=>{const on=String(S.set.IsOpen).toUpperCase()!=='TRUE';
  if(!on&&!(await ask({title:'ปิดรับออเดอร์?',body:'ลูกค้าจะสั่งไม่ได้จนกว่าจะเปิดร้านอีกครั้ง',tone:'p-wait',btns:[{t:'ปิดร้าน',c:'pri',v:1},{t:'กลับ',v:0}]})))return;
  const sw=$('#openSw');sw.classList.add('busy');$('#openTx').innerHTML=SPIN+(on?' กำลังเปิด…':' กำลังปิด…');
@@ -449,20 +447,30 @@ $('#view').addEventListener('input',e=>{if(e.target.id==='pq'){S.q=e.target.valu
 
 /* ===== Init ===== */
 function gate(html){$('#gate').innerHTML=html;$('#gate').hidden=false;$('#app').hidden=true}
-async function init(){
- try{
-  await liff.init({liffId:CFG.LIFF_ID});
-  if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}
-  S.tok=liff.getIDToken();
-  S.set=await api('adminSettings');
- }catch(e){
-  if(e.message==='NOT_OWNER')return gate(`<h2>บัญชีนี้ยังไม่ได้รับสิทธิ์เจ้าของร้าน</h2><p>นำรหัสนี้ไปใส่ใน Script Properties ชื่อ <b>OWNER_IDS</b></p><code>${esc(e.uid)}</code>`);
-  return gate(`<h2>เข้าสู่ระบบไม่สำเร็จ</h2><p>${esc(e.message)}</p>`)}
+function clearAuth(){S.tok=null;S.nm='';localStorage.removeItem('ad_tok');localStorage.removeItem('ad_nm')}
+function showLogin(msg){
+ gate(`<h2>เข้าสู่ระบบผู้ดูแลร้าน</h2><form class="form" id="lf" style="max-width:340px;margin:18px auto 0;text-align:left">
+  <label>ชื่อผู้ใช้</label><input name="user" autocomplete="username" autocapitalize="none" required>
+  <label>รหัสผ่าน</label><input name="password" type="password" autocomplete="current-password" required>
+  <p id="lerr" style="color:var(--red);min-height:20px;margin:10px 0 0">${esc(msg||'')}</p>
+  <div class="act" style="padding:6px 0 0"><button class="btn pri" style="width:100%">เข้าสู่ระบบ</button></div></form>`);
+ const f=$('#lf');f.user.focus();
+ f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('.btn.pri');b.disabled=true;$('#lerr').textContent='';
+  try{
+   const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'adminLogin',data:{user:f.user.value,password:f.password.value}})}).then(x=>x.json());
+   if(!r.success)throw new Error(r.error||'เข้าสู่ระบบไม่สำเร็จ');
+   S.tok=r.data.token;S.nm=r.data.nameshop||'';localStorage.ad_tok=S.tok;localStorage.ad_nm=S.nm;
+   start()}catch(x){$('#lerr').textContent=x.message;b.disabled=false}}}
+let started=false;
+async function start(){
+ try{S.set=await api('adminSettings')}catch(e){if(e.message!=='UNAUTHORIZED')gate(`<h2>เข้าสู่ระบบไม่สำเร็จ</h2><p>${esc(e.message)}</p><button class="btn pri" onclick="location.reload()">ลองใหม่</button>`);return}
  $('#gate').hidden=true;$('#app').hidden=false;head();sndIcon();
  $('#view').innerHTML=skel();
  await loadOrders();renderOrders();
+ if(started)return;started=true;
  setInterval(()=>{if(!document.hidden&&S.tab==='orders')loadOrders(true)},CFG.POLL_MS);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.tab==='orders')loadOrders(true)})}
+function init(){S.tok?start():showLogin()}
 init();
 </script>
 </body>
