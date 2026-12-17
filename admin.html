@@ -137,6 +137,127 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .row small.sv{color:var(--pri)}.row small.ok{color:var(--ok);font-weight:600}
 .sw.busy{pointer-events:none;opacity:.8}
 @media (prefers-reduced-motion:reduce){*:not(.spin):not(.sync){animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* ===== Premium motion polish ===== */
+:root{
+  --motion-fast:180ms;
+  --motion-med:280ms;
+  --ease-out:cubic-bezier(.22,1,.36,1);
+  --ease-spring:cubic-bezier(.2,.85,.25,1.2);
+}
+html{scroll-behavior:smooth}
+body{
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(11,107,84,.075),transparent 34rem),
+    radial-gradient(ellipse at 100% 22%,rgba(42,111,219,.045),transparent 28rem),
+    var(--bg);
+}
+.top{
+  box-shadow:0 8px 28px rgba(5,35,28,.16);
+  background:linear-gradient(118deg,#0b3028 0%,#0e2a25 56%,#123d32 100%);
+}
+.top:after{
+  content:"";position:absolute;inset:auto 0 0;height:1px;
+  background:linear-gradient(90deg,transparent,#ffffff35,transparent);
+  pointer-events:none;
+}
+.stats>div{transition:transform var(--motion-med) var(--ease-out)}
+.stats>div:hover{transform:translateY(-2px)}
+.stats b{font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.tabs{scroll-behavior:smooth}
+.tabs button{
+  transition:color var(--motion-fast),background var(--motion-fast),
+    border-color var(--motion-fast),transform var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast);
+}
+.tabs button:active{transform:scale(.96)}
+.tabs button.on{box-shadow:0 4px 12px rgba(14,42,37,.16)}
+.tabs em{box-shadow:0 2px 6px #0002;animation:badgePop .35s var(--ease-spring)}
+.o{
+  box-shadow:0 2px 7px rgba(14,42,37,.045),0 10px 26px rgba(14,42,37,.035);
+  transition:transform var(--motion-med) var(--ease-out),
+    box-shadow var(--motion-med),border-color var(--motion-med);
+}
+@media(hover:hover){
+  .o:not(.busy):hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(14,42,37,.09)}
+  .btn:not(:disabled):hover{filter:brightness(1.045)}
+  .row:not(.saving):hover{box-shadow:0 7px 20px rgba(14,42,37,.065)}
+}
+.oh,.meta,.items{transition:background var(--motion-fast)}
+.step b{transition:transform .35s var(--ease-spring),background .3s,box-shadow .3s}
+.step.now b,.step.going b{transform:scale(1.12)}
+.btn{
+  transition:transform var(--motion-fast) var(--ease-out),box-shadow var(--motion-fast),
+    background var(--motion-fast),filter var(--motion-fast),opacity var(--motion-fast);
+}
+.btn:focus-visible,.tabs button:focus-visible,nav button:focus-visible,
+.sw:focus-visible,.sound:focus-visible{
+  outline:3px solid rgba(42,111,219,.38);outline-offset:3px;
+}
+.btn.pri{box-shadow:0 3px 9px rgba(11,107,84,.16)}
+.btn.pri:active:not(:disabled){box-shadow:0 1px 3px rgba(11,107,84,.18)}
+nav{
+  box-shadow:0 -8px 26px rgba(14,42,37,.07);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+}
+nav button{transition:color var(--motion-fast),transform var(--motion-fast) var(--ease-out)}
+nav button:active{transform:translateY(-2px) scale(.97)}
+nav button.on svg{animation:navIcon .32s var(--ease-spring)}
+nav button.on{font-weight:700}
+.row{
+  box-shadow:0 1px 3px rgba(14,42,37,.035);
+  transition:box-shadow var(--motion-med),transform var(--motion-med) var(--ease-out),
+    background var(--motion-med);
+}
+.thumb,.prev{transition:transform .35s var(--ease-out),box-shadow .35s}
+.thumb:hover{transform:scale(1.06);box-shadow:0 5px 14px #0002}
+.tg{transition:background .22s,transform .22s var(--ease-out)}
+.tg:active{transform:scale(.94)}
+.sw{transition:background .22s,transform .22s var(--ease-out)}
+.sw:active{transform:scale(.97)}
+.sw i{transition:background .25s}
+.dim{
+  background:rgba(3,18,14,.56);
+  backdrop-filter:blur(5px);
+  -webkit-backdrop-filter:blur(5px);
+  animation:veilIn .2s ease-out both;
+}
+.sheet{
+  box-shadow:0 -12px 44px rgba(0,0,0,.16);
+  animation:sheetIn .42s var(--ease-out) both;
+  transform-origin:50% 100%;
+}
+.sheet h2{letter-spacing:-.02em}
+.sheet .btn{transition:transform var(--motion-fast) var(--ease-out),filter var(--motion-fast)}
+#toast{
+  box-shadow:0 8px 28px rgba(5,35,28,.24);
+  animation:toastIn .32s var(--ease-spring) both;
+  backdrop-filter:blur(12px);
+}
+#toast[hidden]{animation:toastOut .16s ease-in both}
+.empty{animation:softIn .35s var(--ease-out) both}
+.banner{animation:softIn .28s var(--ease-out) both}
+.sync.on{filter:drop-shadow(0 0 3px #9fb8b1)}
+.sound{transition:transform .2s var(--ease-spring),opacity .2s}
+.sound:active{transform:scale(.84) rotate(-12deg)}
+@keyframes veilIn{from{opacity:0}to{opacity:1}}
+@keyframes sheetIn{from{opacity:.7;transform:translateY(34px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,14px) scale(.94)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes toastOut{from{opacity:1}to{opacity:0}}
+@keyframes softIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes badgePop{from{transform:scale(.65)}to{transform:scale(1)}}
+@keyframes navIcon{from{transform:translateY(3px) scale(.82)}to{transform:translateY(0) scale(1)}}
+@media(hover:none){
+  .o:not(.busy):active{transform:scale(.995)}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .dim,.sheet,#toast,.empty,.banner,.tabs em,nav button.on svg{
+    animation:none!important
+  }
+}
+
 </style>
 </head>
 <body>
