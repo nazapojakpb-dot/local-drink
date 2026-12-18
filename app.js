@@ -75,7 +75,7 @@ function qty(x,d){const it=S.cart[x];if(!it)return;it.qty=Math.min(50,it.qty+d);
 /* ----- checkout ----- */
 let map,mk;
 function checkout(){if(!S.cart.length)return;const c=S.me||{};S.pos=null;S.far=false;
-  sheet(`<h2>จัดส่งที่ไหน</h2><p class=mut>ยอดสินค้า ${baht(total())} (ยังไม่รวมค่าส่ง)</p><div id=map></div><button class="btn ghost" style="margin-top:0" onclick="gps()">ใช้ตำแหน่งปัจจุบัน</button><p id=co class="mut center">แตะแผนที่เพื่อปักหมุด</p>
+  sheet(`<h2>จัดส่งที่ไหน</h2><p class=mut>ยอดสินค้า ${baht(total())} (ยังไม่รวมค่าส่ง)</p><div id=map></div><button class="btn ghost" style="margin-top:0" onclick="gps(this)">ใช้ตำแหน่งปัจจุบัน</button><p id=co class="mut center">แตะแผนที่เพื่อปักหมุด</p>
   <label class=f for=ph>เบอร์โทร</label><input id=ph type=tel inputmode=tel autocomplete=tel placeholder="08xxxxxxxx" value="${esc(c.Phone)}">
   <label class=f for=ad>ที่อยู่</label><input id=ad autocomplete=street-address placeholder="บ้านเลขที่ / รายละเอียดที่อยู่" value="${esc(c.Address)}">
   <label class=f for=lm>จุดสังเกต</label><input id=lm placeholder="เช่น หน้าเซเว่น" value="${esc(c.Landmark)}">
@@ -85,7 +85,10 @@ function checkout(){if(!S.cart.length)return;const c=S.me||{};S.pos=null;S.far=f
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
   map.on('click',e=>pin(e.latlng));sum();setTimeout(()=>map&&map.invalidateSize(),350)} // กันแผนที่เทาเพราะ sheet กำลังเลื่อนขึ้น
 function pin(ll){if(!map)return;if(mk)mk.setLatLng(ll);else{mk=L.marker(ll,{draggable:true}).addTo(map);mk.on('dragend',()=>pin(mk.getLatLng()))}S.pos=ll;info(ll)}
-function gps(){navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const l={lat:p.coords.latitude,lng:p.coords.longitude};map.setView(l,16);pin(l)},()=>toast('ไม่อนุญาต GPS กรุณาปักหมุดเอง'),{enableHighAccuracy:true,timeout:10000}):toast('ไม่รองรับ GPS')}
+function gps(b){if(!navigator.geolocation)return toast('ไม่รองรับ GPS');
+  const h=b&&b.innerHTML,back=()=>{if(b&&b.isConnected){b.disabled=false;b.innerHTML=h}};
+  if(b){b.disabled=true;b.innerHTML='<i class=x-spin></i>กำลังหาตำแหน่ง…'}
+  navigator.geolocation.getCurrentPosition(p=>{const l={lat:p.coords.latitude,lng:p.coords.longitude};if(map){map.setView(l,16);pin(l)}back()},()=>{toast('ไม่อนุญาต GPS กรุณาปักหมุดเอง');back()},{enableHighAccuracy:true,timeout:10000})}
 async function place(){if(!S.pos){const m=$('#map');m&&(m.classList.remove('x-shake'),void m.offsetWidth,m.classList.add('x-shake'));return toast('กรุณาปักหมุดก่อน')}
   if(S.far)return toast('อยู่นอกระยะจัดส่ง กรุณาเลือกจุดอื่น');
   if(!/^0\d{8,9}$/.test($('#ph').value.replace(/\D/g,''))){const p=$('#ph');p.classList.remove('x-shake');void p.offsetWidth;p.classList.add('x-shake');return toast('เบอร์โทรไม่ถูกต้อง')}
@@ -97,13 +100,14 @@ async function place(){if(!S.pos){const m=$('#map');m&&(m.classList.remove('x-sh
     sheet(`<div class=center><div class=ok><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>สั่งซื้อสำเร็จ</h2><p class=mut>เลขที่ ${esc(o.OrderID)}</p></div><div class=x-wrap>${stepper('NEW')}<p class="x-hint center">ร้านจะได้รับออเดอร์ทันที ติดตามสถานะได้ที่แถบด้านล่าง</p></div>
     <div class=box><div class=row><span>ค่าส่ง (ประมาณ ${esc(o.DistanceKm)} กม. แบบเส้นตรง)</span><b>${baht(o.DeliveryFee)}</b></div><div class="row total"><span>ยอดสุทธิ</span><b>${baht(o.Total)}</b></div></div>
     ${pp?`<div class=box><p>โอนเข้า PromptPay: <b>${esc(o.PromptPayId)}</b></p><p class=mut>โอน ${baht(o.Total)} (ตรวจชื่อบัญชีก่อนโอน)</p><button class="btn ghost" onclick="navigator.clipboard.writeText('${esc(o.PromptPayId)}').then(()=>toast('คัดลอกเลขแล้ว'))">คัดลอกเลข PromptPay</button><button class=btn onclick="notify('${esc(o.OrderID)}',this)">แจ้งว่าโอนเงินแล้ว</button></div>`:''}
-    <button class="btn ${pp?'ghost':''}" onclick="closeSheet();go('orders')">ดูคำสั่งซื้อ</button>`)
+    <button class="btn ${pp?'ghost':''}" onclick="closeSheet();go('orders')">ดูคำสั่งซื้อ</button>`);confetti()
   }catch(e){toast(e.message);b.disabled=false;b.textContent='ยืนยันสั่งซื้อ';sum()}}
 /* ----- me ----- */
 function me(){const c=S.me||{};$('#view').innerHTML=`<div class=page-h><h1>ฉัน</h1></div><div class="box row" style="justify-content:flex-start"><img class=avatar src="${esc(c.PictureURL)}" alt="" onerror="this.style.visibility='hidden'"><b style="font-size:18px">${esc(c.DisplayName)}</b></div>
   <h3>ข้อมูลจัดส่ง</h3><input id=p1 type=tel inputmode=tel placeholder="เบอร์โทร" aria-label="เบอร์โทร" value="${esc(c.Phone)}"><input id=p2 placeholder="ที่อยู่" aria-label="ที่อยู่" value="${esc(c.Address)}"><input id=p3 placeholder="จุดสังเกต" aria-label="จุดสังเกต" value="${esc(c.Landmark)}">
-  <button class=btn onclick="saveMe()">บันทึก</button>${S.shop.ShopPhone?`<a class="btn ghost" href="tel:${esc(S.shop.ShopPhone)}">โทรหาร้าน</a>`:''}<button class="btn ghost" onclick="liff.logout();location.reload()">ออกจากระบบ</button>`}
-async function saveMe(){try{S.me=await api('saveCustomer',{phone:$('#p1').value,address:$('#p2').value,landmark:$('#p3').value});toast('บันทึกแล้ว')}catch(e){toast(e.message)}}
+  <button class=btn onclick="saveMe(this)">บันทึก</button>${S.shop.ShopPhone?`<a class="btn ghost" href="tel:${esc(S.shop.ShopPhone)}">โทรหาร้าน</a>`:''}<button class="btn ghost" onclick="liff.logout();location.reload()">ออกจากระบบ</button>`}
+function saveMe(b){const d={phone:$('#p1').value,address:$('#p2').value,landmark:$('#p3').value};
+  busy(b,'กำลังบันทึก…',()=>api('saveCustomer',d)).then(r=>{S.me=r;toast('บันทึกแล้ว');setTimeout(()=>{b.classList.remove('x-ok');b.disabled=false;b.textContent='บันทึก'},900)}).catch(e=>toast(e.message))}
 /* ----- bottom sheet ----- */
 function sheet(h){const s=$('#sheet');s.innerHTML=`<div role=dialog aria-modal=true><span class=grab></span><button class=x onclick="closeSheet()" aria-label="ปิด">✕</button>${h}</div>`;s.hidden=false;document.body.classList.add('x-sheet');document.body.style.overflow='hidden';s.onclick=e=>{if(e.target===s)closeSheet()}}
 function closeSheet(){const s=$('#sheet');s.hidden=true;s.onchange=null;S.det=null;s.dataset.k='';document.body.classList.remove('x-sheet');document.body.style.overflow='';if(map){map.remove();map=mk=null}}
@@ -134,6 +138,14 @@ function fly(r){const t=$('#nav [data-t=cart]');if(!t||matchMedia('(prefers-redu
   requestAnimationFrame(()=>{e.style.transform=`translate(${a.left+a.width/2-x}px,${a.top+a.height/2-y}px) scale(.35)`;e.style.opacity='.25'});setTimeout(()=>e.remove(),750)}
 document.addEventListener('load',e=>{if(e.target.tagName==='IMG')e.target.classList.add('x-loaded')},true);
 const net=()=>{const o=$('#offline');if(o)o.hidden=navigator.onLine};addEventListener('online',net);addEventListener('offline',net);net();
+addEventListener('online',()=>toast('กลับมาออนไลน์แล้ว'));
+/* กระดาษสีปลิวตอนสั่งซื้อสำเร็จ */
+function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches||!document.body.animate)return;
+  const cols=['#1D5A42','#2f8a66','#59d9a2','#f2a900','#ff7a59','#4db5ff'],x=innerWidth/2;
+  for(let i=0;i<30;i++){const e=document.createElement('i'),a=-Math.PI/2+(Math.random()-.5)*2.4,v=130+Math.random()*230,dx=Math.cos(a)*v,dy=Math.sin(a)*v,r=(Math.random()-.5)*720;
+    e.style.cssText=`position:fixed;left:${x}px;top:42%;width:8px;height:12px;border-radius:2px;pointer-events:none;z-index:500;background:${cols[i%cols.length]}`;document.body.appendChild(e);
+    e.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${r}deg)`,opacity:1,offset:.45},{transform:`translate(${dx*1.15}px,${dy+340}px) rotate(${r*2}deg)`,opacity:0}],{duration:1100+Math.random()*500,easing:'cubic-bezier(.2,.7,.3,1)'}).onfinish=()=>e.remove()}
+  navigator.vibrate&&navigator.vibrate([30,40,30])}
 const navH=()=>document.documentElement.style.setProperty('--navh',($('#nav').offsetHeight||64)+'px');navH();addEventListener('resize',navH);
 
 /* ตัวติดตามสถานะ 5 ขั้น */
