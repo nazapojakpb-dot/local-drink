@@ -90,3 +90,9 @@ body.x-sheet #track,body[data-tab=orders] #track,body.gate #track{display:none}
 body.x-has #view{padding-bottom:90px}
 
 @media (prefers-reduced-motion:reduce){*:not(.x-spin):not(.x-turn),*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* QR PromptPay */
+.qrbox{display:grid;justify-items:center;gap:4px;padding:14px;margin:0 0 10px;border:1px solid var(--x-line);border-radius:14px;background:#fff;text-align:center;animation:x-up .35s both}
+.qrbox svg{width:min(240px,68vw);height:auto;display:block}
+.qrbox b{font-size:20px;color:var(--x-ink)}
+.qrbox small{color:var(--x-mut)}

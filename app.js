@@ -99,7 +99,7 @@ async function place(){if(!S.pos){const m=$('#map');m&&(m.classList.remove('x-sh
     closeSheet();const pp=o.PaymentMethod==='PROMPTPAY';
     sheet(`<div class=center><div class=ok><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>สั่งซื้อสำเร็จ</h2><p class=mut>เลขที่ ${esc(o.OrderID)}</p></div><div class=x-wrap>${stepper('NEW')}<p class="x-hint center">ร้านจะได้รับออเดอร์ทันที ติดตามสถานะได้ที่แถบด้านล่าง</p></div>
     <div class=box><div class=row><span>ค่าส่ง (ประมาณ ${esc(o.DistanceKm)} กม. แบบเส้นตรง)</span><b>${baht(o.DeliveryFee)}</b></div><div class="row total"><span>ยอดสุทธิ</span><b>${baht(o.Total)}</b></div></div>
-    ${pp?`<div class=box><p>โอนเข้า PromptPay: <b>${esc(o.PromptPayId)}</b></p><p class=mut>โอน ${baht(o.Total)} (ตรวจชื่อบัญชีก่อนโอน)</p><button class="btn ghost" onclick="navigator.clipboard.writeText('${esc(o.PromptPayId)}').then(()=>toast('คัดลอกเลขแล้ว'))">คัดลอกเลข PromptPay</button><button class=btn onclick="notify('${esc(o.OrderID)}',this)">แจ้งว่าโอนเงินแล้ว</button></div>`:''}
+    ${pp?`<div class=box>${ppQr(o.Total,o.PromptPayId)}<p>โอนเข้า PromptPay: <b>${esc(o.PromptPayId)}</b></p><p class=mut>โอน ${baht(o.Total)} (ตรวจชื่อบัญชีก่อนโอน)</p><button class="btn ghost" onclick="navigator.clipboard.writeText('${esc(o.PromptPayId)}').then(()=>toast('คัดลอกเลขแล้ว'))">คัดลอกเลข PromptPay</button><button class=btn onclick="notify('${esc(o.OrderID)}',this)">แจ้งว่าโอนเงินแล้ว</button></div>`:''}
     <button class="btn ${pp?'ghost':''}" onclick="closeSheet();go('orders')">ดูคำสั่งซื้อ</button>`);confetti()
   }catch(e){toast(e.message);b.disabled=false;b.textContent='ยืนยันสั่งซื้อ';sum()}}
 /* ----- me ----- */
@@ -139,6 +139,27 @@ function fly(r){const t=$('#nav [data-t=cart]');if(!t||matchMedia('(prefers-redu
 document.addEventListener('load',e=>{if(e.target.tagName==='IMG')e.target.classList.add('x-loaded')},true);
 const net=()=>{const o=$('#offline');if(o)o.hidden=navigator.onLine};addEventListener('online',net);addEventListener('offline',net);net();
 addEventListener('online',()=>toast('กลับมาออนไลน์แล้ว'));
+/* ===== PromptPay QR (สร้างฝั่งเครื่องลูกค้า ไม่ส่งข้อมูลออกนอก) ===== */
+/*PP-START*/
+const crc16=t=>{let c=0xFFFF;for(let i=0;i<t.length;i++){c^=t.charCodeAt(i)<<8;for(let k=0;k<8;k++)c=c&0x8000?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')};
+function ppPayload(id,amount){
+ id=String(id||'').replace(/\D/g,'');let t,v;
+ if(id.length===10&&id[0]==='0'){t='01';v='0066'+id.slice(1)}
+ else if(id.length===9){t='01';v='0066'+id}
+ else if(id.length===11&&id.startsWith('66')){t='01';v='00'+id}
+ else if(id.length===13&&id.startsWith('0066')){t='01';v=id}
+ else if(id.length===13){t='02';v=id}
+ else if(id.length===15){t='03';v=id}
+ else return null;
+ const tag=(k,x)=>k+String(x.length).padStart(2,'0')+x,a=+amount>0?(+amount).toFixed(2):'';
+ const body='000201'+(a?'010212':'010211')+tag('29',tag('00','A000000677010111')+tag(t,v))+'5303764'+(a?tag('54',a):'')+'5802TH'+'6304';
+ return body+crc16(body)}
+/*PP-END*/
+function ppQr(amount,id){
+  try{const pl=typeof qrcode==='function'&&ppPayload(id,amount);if(!pl)return'';
+    const q=qrcode(0,'M');q.addData(pl);q.make();
+    return`<div class=qrbox>${q.createSvgTag({cellSize:4,margin:4,scalable:true})}<b>${baht(amount)}</b><small>สแกนจ่ายผ่านแอปธนาคาร</small></div>`}
+  catch(_){return''}}
 /* กระดาษสีปลิวตอนสั่งซื้อสำเร็จ */
 function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches||!document.body.animate)return;
   const cols=['#1D5A42','#2f8a66','#59d9a2','#f2a900','#ff7a59','#4db5ff'],x=innerWidth/2;
@@ -200,7 +221,7 @@ function orderSheet(id){const o=S.orders.find(x=>x.OrderID===id);if(!o)return;
   sheet(`<div class=x-body>${orderBody(o)}</div>`);S.det=id;s.dataset.k='ord'}
 function orderBody(o){const id=esc(o.OrderID),st=o.OrderStatus,[t,c]=ORD[st]||[st,''],live=ACTIVE.includes(st),pp=o.PaymentMethod==='PROMPTPAY',pid=S.shop.PromptPayId;
   const lg=(o.logs&&o.logs.length?o.logs:[{s:'NEW',t:o.CreatedAt}]).slice().sort((a,b)=>new Date(a.t)-new Date(b.t));
-  const pay=pp&&st!=='CANCELLED'&&['PENDING','VERIFYING'].includes(o.PaymentStatus)?`<div class=box><p>โอนเข้า PromptPay: <b>${esc(pid||'-')}</b></p><p class=mut>ยอดที่ต้องโอน ${baht(o.Total)}</p>${pid?`<button class="btn ghost" onclick="cp(S.shop.PromptPayId,'คัดลอกเลขแล้ว')">คัดลอกเลข PromptPay</button>`:''}${o.PaymentStatus==='PENDING'?`<button class=btn onclick="notify('${id}',this)">แจ้งว่าโอนเงินแล้ว</button>`:'<div class=x-info>✓ แจ้งโอนแล้ว รอร้านตรวจสอบ</div>'}</div>`:'';
+  const pay=pp&&st!=='CANCELLED'&&['PENDING','VERIFYING'].includes(o.PaymentStatus)?`<div class=box>${pid?ppQr(o.Total,pid):''}<p>โอนเข้า PromptPay: <b>${esc(pid||'-')}</b></p><p class=mut>ยอดที่ต้องโอน ${baht(o.Total)}</p>${pid?`<button class="btn ghost" onclick="cp(S.shop.PromptPayId,'คัดลอกเลขแล้ว')">คัดลอกเลข PromptPay</button>`:''}${o.PaymentStatus==='PENDING'?`<button class=btn onclick="notify('${id}',this)">แจ้งว่าโอนเงินแล้ว</button>`:'<div class=x-info>✓ แจ้งโอนแล้ว รอร้านตรวจสอบ</div>'}</div>`:'';
   return `<div class=x-top><div><h2 style="margin:0">ออเดอร์ #${esc(sid(o.OrderID))}</h2><small class=mut>${when(o.CreatedAt)} · ${ago(o.CreatedAt)}</small></div><span class="pill ${c}">${esc(t)}</span></div>
   <div class=x-wrap>${stepper(st)}${HINT[st]?`<p class="x-hint center">${HINT[st]}</p>`:''}</div>${pay}
   <h3>ความคืบหน้า</h3><ul class=x-tl>${lg.map((l,i)=>`<li class="${i===lg.length-1?'cur':''}"><b></b><span>${esc((ORD[l.s]||[l.s])[0])}</span><small>${hm(l.t)}</small></li>`).join('')}</ul>
