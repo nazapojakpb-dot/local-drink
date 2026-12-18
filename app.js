@@ -1,7 +1,9 @@
 /* ===== CONFIG ===== */
 const CFG={LIFF_ID:'2013203664-T6YI74D4',API:'https://script.google.com/macros/s/AKfycbyp4V70WDv3L7Z6tB3rc79TVqOzd7iP7cL1sfgXhnKeNYcIelhTsXGFY6FvNg53z_mg/exec'};
+const BASE=location.origin+location.pathname; // redirect กลับหน้าสะอาดเสมอ (ไม่พก query เก่า)
+const Ses={get:()=>{try{return localStorage.ld_ses||null}catch(_){return null}},set:t=>{S.ses=t;try{localStorage.ld_ses=t}catch(_){}},clear:()=>{S.ses=null;try{localStorage.removeItem('ld_ses')}catch(_){}}};
 const readCart=()=>{try{const c=JSON.parse(localStorage.ld_cart||'[]');return Array.isArray(c)?c:[]}catch(_){return[]}};
-const S={tab:'shop',cats:[],prods:[],cat:'all',q:'',shop:{},cart:readCart(),me:null,tok:null,orders:[],pos:null};
+const S={tab:'shop',cats:[],prods:[],cat:'all',q:'',shop:{},cart:readCart(),me:null,tok:null,ses:Ses.get(),orders:[],pos:null};
 const $=s=>document.querySelector(s),baht=n=>'฿'+Number(n).toLocaleString();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)};
@@ -10,28 +12,51 @@ const ORD={NEW:['รอร้านรับออเดอร์','wait'],CONFI
 const PAY={UNPAID:'ชำระปลายทาง',PENDING:'รอโอนเงิน',VERIFYING:'แจ้งโอนแล้ว รอตรวจสอบ',PAID:'ชำระแล้ว'},PM={COD:'เงินสดปลายทาง',PROMPTPAY:'PromptPay'};
 const ICON={shop:'<path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6"/>',cart:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.2"/><circle cx="17" cy="19" r="1.2"/>',orders:'<path d="M7 3h10a1 1 0 011 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 011-1zM9 8h6M9 12h6"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
 document.querySelectorAll('#nav button').forEach(b=>{b.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.dataset.t]}</svg>`)});
-async function api0(action,data={}){ // text/plain หลีกเลี่ยง CORS preflight ของ GAS
-  const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,idToken:S.tok,data})});
-  const j=await r.json();
-  if(!j.success){
-    if(/LINE Token|ไม่พบการเข้าสู่ระบบ/.test(j.error||'')){try{liff.logout()}catch(_){}liff.login({redirectUri:location.href});throw new Error('เซสชันหมดอายุ กำลังเข้าสู่ระบบใหม่…')}
-    throw new Error(j.error||'เกิดข้อผิดพลาด')}
+/* ===== AUTH / SESSION =====
+   LINE ID Token หมดอายุใน 1 ชม. และ LIFF access token ใน 12 ชม. จึงเก็บแค่นั้นไม่พอ
+   เซิร์ฟเวอร์จะออก "เซสชันของร้านเอง" (อายุหลายสัปดาห์) ตอน login สำเร็จ → เก็บใน localStorage แล้วแนบทุกคำขอ */
+const AUTHERR=/LINE Token|ไม่พบการเข้าสู่ระบบ|SESSION_EXPIRED/;
+let liffOn=false,rl=null;
+async function post(action,data){ // text/plain หลีกเลี่ยง CORS preflight ของ GAS
+  const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,session:S.ses||undefined,idToken:S.ses?undefined:S.tok,data})});
+  const j=await r.json();if(j.session)Ses.set(j.session); // เซิร์ฟเวอร์ออก/ต่ออายุเซสชันให้
+  return j}
+async function api0(action,data={}){
+  let j=await post(action,data);
+  if(!j.success&&AUTHERR.test(j.error||'')){await relogin();j=await post(action,data)} // ลองขอเซสชันใหม่แบบเงียบก่อน
+  if(!j.success){if(AUTHERR.test(j.error||''))await goLogin();throw new Error(j.error||'เกิดข้อผิดพลาด')}
   return j.data}
+async function liffInit(){if(liffOn)return;await liff.init({liffId:CFG.LIFF_ID,withLoginOnExternalBrowser:true});liffOn=true;cleanUrl()}
+function cleanUrl(){try{const u=new URL(location.href);let c=0;['code','state','liffClientId','liffRedirectUri','liff.state','liff.referrer','error','error_description'].forEach(k=>{if(u.searchParams.has(k)){u.searchParams.delete(k);c=1}});if(c)history.replaceState(null,'',u.pathname+u.search+u.hash)}catch(_){}} // URL สะอาด → กดที่คั่นหน้าตอนไหนก็ได้
+function relogin(){return rl=rl||(async()=>{Ses.clear();await liffInit();
+  if(!liff.isLoggedIn())return goLogin();
+  S.tok=liff.getIDToken();const j=await post('login',{});if(!j.success)return goLogin()})().finally(()=>{rl=null})}
+async function goLogin(manual){Ses.clear();
+  if(!manual){let t=0;try{t=+sessionStorage.ld_rl||0;sessionStorage.ld_rl=Date.now()}catch(_){}
+    if(Date.now()-t<2e4)throw new Error('เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')} // กัน redirect วนลูป
+  try{await liffInit();liff.logout()}catch(_){}
+  liff.login({redirectUri:BASE});throw new Error('เซสชันหมดอายุ กำลังเข้าสู่ระบบใหม่…')}
+function logout(){Ses.clear();try{if(liffOn)liff.logout();Object.keys(localStorage).filter(k=>k.startsWith('LIFF_STORE:')).forEach(k=>localStorage.removeItem(k))}catch(_){}location.reload()}
 const openExt=()=>liff.openWindow({url:location.origin+location.pathname,external:true});
 function forceExternal(){
   $('#view').innerHTML=`<div class=page-h><h1>LOCAL DRINK</h1><p class=mut>กรุณาเปิดร้านในเบราว์เซอร์เพื่อสั่งซื้อ</p><button class=btn onclick="openExt()">เปิดในเบราว์เซอร์</button></div>`;
   try{openExt()}catch(_){}}
 const skel=()=>`<div class="sk hero-sk"></div><div class=grid style="margin-top:24px">${'<div class="sk card"></div>'.repeat(4)}</div>`;
+async function bootstrap(){
+  const [m,c,p]=await Promise.all([api('login',{}),api('categories'),api('products')]);
+  S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;save();go('shop');loadOrders(true);startPoll();setTimeout(offerInstall,1500);
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}} // ขอให้ iOS/Chrome เก็บข้อมูลเว็บถาวร
 async function init(){
   if(needGate()){renderGate();setTimeout(()=>{if(needGate()&&!dip){gateWaited=true;renderGate()}},3000);return}
   document.body.classList.remove('gate');$('#view').innerHTML=skel();
-  try{await liff.init({liffId:CFG.LIFF_ID,withLoginOnExternalBrowser:true});
+  try{
+    // มีเซสชันของร้านเก็บอยู่ในเครื่อง → เข้าได้เลย ไม่ต้องผ่าน LINE Login (ไม่โดนเด้งออกตอนปิด/เปิดใหม่)
+    if(S.ses&&!inLine&&!/[?&](code|liffClientId)=/.test(location.search)){await bootstrap();return}
+    await liffInit();
     if(liff.isInClient()){forceExternal();return}
-    if(!liff.isLoggedIn()){liff.login();return}
-    S.tok=liff.getIDToken();
-    const [m,c,p]=await Promise.all([api('login',{}),api('categories'),api('products')]);
-    S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;save();go('shop');loadOrders(true);startPoll();setTimeout(offerInstall,1500)
-  }catch(e){$('#view').innerHTML=`<div class=page-h><h1>เข้าสู่ระบบไม่สำเร็จ</h1><p class=mut>${esc(e.message)}</p><button class=btn onclick="liff.login()">เข้าสู่ระบบด้วย LINE</button></div>`}}
+    if(!liff.isLoggedIn()){liff.login({redirectUri:BASE});return}
+    S.tok=liff.getIDToken();await bootstrap()
+  }catch(e){$('#view').innerHTML=`<div class=page-h><h1>เข้าสู่ระบบไม่สำเร็จ</h1><p class=mut>${esc(e.message)}</p><button class=btn onclick="location.reload()">ลองใหม่</button><button class="btn ghost" onclick="goLogin(1)">เข้าสู่ระบบด้วย LINE</button></div>`}}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 function go(t){S.tab=t;document.body.dataset.tab=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   const v=$('#view');v.classList.remove('in');void v.offsetWidth;v.classList.add('in');scrollTo(0,0);
@@ -105,7 +130,7 @@ async function place(){if(!S.pos){const m=$('#map');m&&(m.classList.remove('x-sh
 /* ----- me ----- */
 function me(){const c=S.me||{};$('#view').innerHTML=`<div class=page-h><h1>ฉัน</h1></div><div class="box row" style="justify-content:flex-start"><img class=avatar src="${esc(c.PictureURL)}" alt="" onerror="this.style.visibility='hidden'"><b style="font-size:18px">${esc(c.DisplayName)}</b></div>
   <h3>ข้อมูลจัดส่ง</h3><input id=p1 type=tel inputmode=tel placeholder="เบอร์โทร" aria-label="เบอร์โทร" value="${esc(c.Phone)}"><input id=p2 placeholder="ที่อยู่" aria-label="ที่อยู่" value="${esc(c.Address)}"><input id=p3 placeholder="จุดสังเกต" aria-label="จุดสังเกต" value="${esc(c.Landmark)}">
-  <button class=btn onclick="saveMe(this)">บันทึก</button>${S.shop.ShopPhone?`<a class="btn ghost" href="tel:${esc(S.shop.ShopPhone)}">โทรหาร้าน</a>`:''}<button class="btn ghost" onclick="liff.logout();location.reload()">ออกจากระบบ</button>`}
+  <button class=btn onclick="saveMe(this)">บันทึก</button>${S.shop.ShopPhone?`<a class="btn ghost" href="tel:${esc(S.shop.ShopPhone)}">โทรหาร้าน</a>`:''}<button class="btn ghost" onclick="logout()">ออกจากระบบ</button>`}
 function saveMe(b){const d={phone:$('#p1').value,address:$('#p2').value,landmark:$('#p3').value};
   busy(b,'กำลังบันทึก…',()=>api('saveCustomer',d)).then(r=>{S.me=r;toast('บันทึกแล้ว');setTimeout(()=>{b.classList.remove('x-ok');b.disabled=false;b.textContent='บันทึก'},900)}).catch(e=>toast(e.message))}
 /* ----- bottom sheet ----- */
@@ -266,11 +291,11 @@ function hideInstall(){const el=$('#pwa');if(el)el.hidden=true}
 function skipInstall(){localStorage.ld_pwa_skip=Date.now()+7*864e5;hideInstall()} // เลื่อนถามใหม่ใน 7 วัน
 async function doInstall(){if(!dip)return;dip.prompt();try{const r=await dip.userChoice;if(r.outcome==='accepted')installing=true}catch(_){}dip=null;hideInstall();if(needGate())renderGate()}
 function offerInstall(){
-  if(isStandalone()||localStorage.ld_installed||(+localStorage.ld_pwa_skip||0)>Date.now()||liff.isInClient())return;
+  if(isStandalone()||localStorage.ld_installed||(+localStorage.ld_pwa_skip||0)>Date.now()||inLine)return;
   if(!dip&&!isIOS())return;
   let el=$('#pwa');if(!el){el=document.createElement('div');el.id='pwa';document.body.appendChild(el)}
   el.innerHTML=`<div><b>ติดตั้ง LOCAL DRINK ลงเครื่อง</b><p class=mut>สั่งง่ายขึ้นจากหน้าจอโฮม ไม่ต้องเปิดลิงก์ใหม่ทุกครั้ง</p>`+
-   (dip?`<button class=btn onclick="doInstall()">ติดตั้งเลย</button>`:`<p>กดปุ่มแชร์ <b>⎙</b> ที่แถบเบราว์เซอร์ แล้วเลือก <b>"เพิ่มไปยังหน้าจอโฮม"</b></p>`)+
+   (dip?`<button class=btn onclick="doInstall()">ติดตั้งเลย</button>`:`<p>กดปุ่มแชร์ <b>⎙</b> ที่แถบเบราว์เซอร์ แล้วเลือก <b>"เพิ่มที่คั่นหน้า"</b> หรือ <b>"เพิ่มไปยังหน้าจอโฮม"</b> ครั้งต่อไปเปิดจากที่คั่นหน้า/ไอคอนได้เลย</p>`)+
    `<button class="btn ghost" onclick="skipInstall()">ไว้ทีหลัง</button></div>`;
   el.hidden=false}
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js').catch(()=>{}));
