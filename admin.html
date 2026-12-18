@@ -103,6 +103,9 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .form .opt-r input.oa{flex:none;width:92px}
 .opt-r .x{flex:none;border:0;background:#fbe9e7;color:var(--red);border-radius:10px;width:40px;height:44px;font-size:20px;font-weight:700;line-height:1}
 .opt-g .btn{min-height:40px;padding:8px 12px}
+.qrbox{display:grid;justify-items:center;gap:4px;padding:14px;margin:8px 0;border:1px solid var(--line);border-radius:14px;background:#fff;text-align:center;animation:softIn .3s both}
+.qrbox svg{width:min(240px,68vw);height:auto;display:block}
+.qrbox b{font-size:18px}.qrbox small{color:var(--mut,#6b7c75)}
 .prev{display:block;width:140px;height:140px;object-fit:cover;border-radius:12px;margin:0 0 8px;background:var(--bg)}
 .pick{display:flex;gap:8px;margin-bottom:8px}
 
@@ -291,6 +294,7 @@ nav button.on{font-weight:700}
 <div id="toast" hidden></div>
 <div id="dlg" class="dim" hidden></div>
 
+<script src="qrcode.js"></script>
 <script>
 /* ===== CONFIG (ใช้ค่าเดียวกับฝั่งลูกค้า) ===== */
 const CFG={API:'https://script.google.com/macros/s/AKfycbyp4V70WDv3L7Z6tB3rc79TVqOzd7iP7cL1sfgXhnKeNYcIelhTsXGFY6FvNg53z_mg/exec',POLL_MS:15000};
@@ -380,6 +384,30 @@ function openSheet(html,onClose){const d=$('#dlg');d.innerHTML=`<div class="shee
  d.onclick=e=>{if(e.target===d||e.target.closest('[data-close]'))close()};
  return{el:d.firstElementChild,close}}
 
+/* ===== PromptPay QR (EMVCo) ===== */
+/*PP-START*/
+const crc16=t=>{let c=0xFFFF;for(let i=0;i<t.length;i++){c^=t.charCodeAt(i)<<8;for(let k=0;k<8;k++)c=c&0x8000?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')};
+function ppPayload(id,amount){
+ id=String(id||'').replace(/\D/g,'');let t,v;
+ if(id.length===10&&id[0]==='0'){t='01';v='0066'+id.slice(1)}
+ else if(id.length===9){t='01';v='0066'+id}
+ else if(id.length===11&&id.startsWith('66')){t='01';v='00'+id}
+ else if(id.length===13&&id.startsWith('0066')){t='01';v=id}
+ else if(id.length===13){t='02';v=id}
+ else if(id.length===15){t='03';v=id}
+ else return null;
+ const tag=(k,x)=>k+String(x.length).padStart(2,'0')+x,a=+amount>0?(+amount).toFixed(2):'';
+ const body='000201'+(a?'010212':'010211')+tag('29',tag('00','A000000677010111')+tag(t,v))+'5303764'+(a?tag('54',a):'')+'5802TH'+'6304';
+ return body+crc16(body)}
+/*PP-END*/
+function qrSvg(text){const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:4,scalable:true})}
+/* กล่อง QR: amount ว่าง = QR ไม่ระบุยอด */
+function ppBox(amount,note,id){
+ const pl=ppPayload(id===undefined?(S.set&&S.set.PromptPayId):id,amount);
+ if(!pl)return'<div class="qrbox"><small>ยังไม่ได้ตั้งเลข PromptPay หรือเลขไม่ถูกต้อง (เบอร์โทร 10 หลัก หรือเลขบัตร 13 หลัก) ไปแก้ได้ที่แท็บตั้งค่า</small></div>';
+ try{return`<div class="qrbox">${qrSvg(pl)}${+amount>0?`<b>${baht(amount)}</b>`:''}<small>${esc(note||'สแกนเพื่อจ่ายผ่านแอปธนาคาร')}</small></div>`}
+ catch(e){return'<div class="qrbox"><small>สร้าง QR ไม่สำเร็จ</small></div>'}}
+
 /* ===== Order detail ===== */
 const PM={COD:'เก็บเงินปลายทาง',PROMPTPAY:'PromptPay'};
 const isUrl=v=>/^https?:\/\//i.test(String(v));
@@ -398,9 +426,11 @@ function showDetail(o){
  ${kv('ค่าสินค้า',baht(o.sub))}${kv('ค่าส่ง',baht(o.fee))}${kv('รวมทั้งหมด',baht(o.total),'sum')}
  ${kv('วิธีชำระ',esc(PM[o.pm]||o.pm||'-'))}
  <div class="pay ${pc}" style="margin:8px 0"><span>${esc(pt)}</span></div>
+ ${o.ps!=='PAID'&&o.st!=='CANCELLED'?`<div id="qrw">${o.pm==='PROMPTPAY'?ppBox(o.total,'QR ตามยอดออเดอร์นี้ ให้ลูกค้าสแกนจ่าย'):`<button type="button" class="btn sec" id="qrb" style="width:100%">แสดง QR สแกนจ่าย ${baht(o.total)}</button>`}</div>`:''}
  <div id="more"><span class="spin"></span> กำลังโหลดประวัติ…</div>
  <div class="btns">${o.lat?`<a class="btn sec" href="${mapUrl(o)}" target="_blank" rel="noopener">${I.pin}เปิดแผนที่</a>`:''}<button class="btn pri" data-close style="flex:none">ปิด</button></div>`,renderOrders);
- const box=m.el.querySelector('#more');
+ const box=m.el.querySelector('#more'),qb=m.el.querySelector('#qrb');
+ if(qb)qb.onclick=()=>{m.el.querySelector('#qrw').innerHTML=ppBox(o.total,'QR ตามยอดออเดอร์นี้ ให้ลูกค้าสแกนจ่าย')};
  api('adminOrderDetail',{orderId:o.id}).then(r=>{
   const ex=Object.entries(r.extra).map(([k,v])=>kv(esc(k),isUrl(v)?`<a href="${esc(v)}" target="_blank" rel="noopener">เปิดดู</a>`:esc(v))).join('');
   const logs=r.logs.map(l=>kv(esc(when(l.at)),esc((ST[norm(l.from)]||l.from)+' → '+(ST[norm(l.to)]||l.to)))).join('');
@@ -559,11 +589,14 @@ async function renderSet(){
  try{S.set=await api('adminSettings')}catch(e){return toast(e.message)}
  const s=S.set;
  $('#view').innerHTML=`<form class="form" id="sf">${FIELDS.map(([k,l,t])=>`<label>${l}</label><input name="${k}" type="${t}" inputmode="${t==='number'?'decimal':'text'}" value="${esc(s[k])}">`).join('')}
+ <div id="ppv"></div>
  <label>พิกัดร้าน (ใช้คำนวณระยะจัดส่ง)</label><div class="g"><input name="ShopLat" value="${esc(s.ShopLat)}" placeholder="ละติจูด"><input name="ShopLng" value="${esc(s.ShopLng)}" placeholder="ลองจิจูด"></div>
  <div class="act" style="padding:14px 0 0"><button type="button" class="btn sec" id="gps">${I.pin}ใช้ตำแหน่งปัจจุบัน</button><button class="btn pri">บันทึก</button></div>
  <div class="act" style="padding:24px 0 0"><button type="button" class="btn ghost" id="out">ออกจากระบบ</button></div></form>`;
  $('#gps').onclick=e=>{const b=e.currentTarget,h=b.innerHTML,f=$('#sf'),back=()=>{b.innerHTML=h;b.disabled=false};b.disabled=true;b.innerHTML=SPIN+'กำลังหาตำแหน่ง…';
   navigator.geolocation.getCurrentPosition(p=>{f.ShopLat.value=p.coords.latitude.toFixed(6);f.ShopLng.value=p.coords.longitude.toFixed(6);b.innerHTML=CHECK+'ได้ตำแหน่งแล้ว';setTimeout(back,1200)},()=>{toast('เปิดสิทธิ์ตำแหน่งก่อน');back()},{enableHighAccuracy:true})};
+ const ppv=()=>{const id=$('#sf').PromptPayId.value;$('#ppv').innerHTML=id.trim()?ppBox(0,'ตัวอย่าง QR (ไม่ระบุยอด) ลองสแกนเช็กว่าเป็นบัญชีของร้าน',id):''};
+ $('#sf').PromptPayId.oninput=ppv;ppv();
  $('#out').onclick=()=>{api('adminLogout').catch(()=>{});clearAuth();location.reload()};
  $('#sf').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{S.set=await withBtn(e.target.querySelector('.btn.pri'),'กำลังบันทึก…',()=>api('adminSaveSettings',d),'บันทึกแล้ว');head()}catch(x){toast(x.message)}}}
 
