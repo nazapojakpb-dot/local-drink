@@ -96,3 +96,84 @@ body.x-has #view{padding-bottom:90px}
 .qrbox svg{width:min(240px,68vw);height:auto;display:block}
 .qrbox b{font-size:20px;color:var(--x-ink)}
 .qrbox small{color:var(--x-mut)}
+
+/* ===== ปรับ UI ฝั่งลูกค้า: ปุ่ม ตัวหนังสือ สถานะ ===== */
+:root{--bg:#F4F7F1;--mut:#5C6E63;--line:#DDE6D7;--r:18px;--shadow:0 1px 2px #1343310a,0 8px 24px #13433110}
+body{line-height:1.65;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1{font-size:clamp(24px,7vw,30px);line-height:1.35;letter-spacing:0;text-wrap:balance}
+h2{font-size:20px;line-height:1.45}
+h3{font-size:15px;color:var(--ink);margin:22px 0 10px}
+p{text-wrap:pretty}
+small{font-size:12.5px;line-height:1.6}
+
+/* ปุ่ม: สูงเท่ากัน ข้อความอยู่กลาง ตัดบรรทัดได้ ไม่ล้น (รวมปุ่มแบบลิงก์ a.btn) */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:11px 18px;margin-top:10px;font-size:15.5px;line-height:1.4;text-align:center;text-decoration:none;text-wrap:balance;border-radius:16px;border:1.5px solid transparent;box-shadow:0 6px 16px #F26B1D33}
+.btn .x-spin{flex:none;margin:0}
+.btn.ghost{background:#fff;border-color:#BFD3BD;color:var(--g-d);box-shadow:none}
+.btn.ghost:active:not(:disabled){background:var(--g-t)}
+.btn.x-danger{color:var(--x-bad);border-color:#F1C4BE}
+.btn:disabled:not(.x-busy){background:#D5DDD1;border-color:transparent;color:#6B7A70;opacity:1;box-shadow:none;cursor:not-allowed}
+.emptyv .btn{max-width:260px;margin:16px auto 0}
+.x-acts{gap:8px}.x-acts .btn{margin:0}
+.x-rf{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;background:#fff;border:1px solid var(--line)}
+.x{width:38px;height:38px;display:grid;place-items:center;z-index:2}
+
+/* ช่องกรอก: 16px กัน iPhone ซูมเอง */
+input,textarea,select{font-size:16px;line-height:1.5;min-height:50px}
+label.f{font-size:13.5px;font-weight:500;color:var(--ink);margin-top:12px}
+
+/* ตัวเลือก: ช่องกว้างเท่ากันเป็นตาราง */
+.seg{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:8px}
+.seg:has(input[type=checkbox]),.seg:has([name=pm]){grid-template-columns:repeat(auto-fill,minmax(146px,1fr))}
+.seg label{display:flex}
+.seg span{flex:1;display:flex;align-items:center;justify-content:center;min-height:46px;padding:8px 10px;border-radius:14px;line-height:1.35;text-align:center;text-wrap:balance}
+.seg input:checked+span{background:var(--g-t);border-color:var(--g);color:var(--g-d);font-weight:500;box-shadow:inset 0 0 0 1px var(--g);transform:none}
+
+/* จำนวน + ปุ่มใส่ตะกร้า */
+.step{flex:none;gap:2px;background:#fff;border:1px solid var(--line)}
+.step button{flex:none;width:38px;height:38px;display:grid;place-items:center;padding:0;line-height:1;background:var(--g-t);color:var(--g-d);box-shadow:none}
+.step b{min-width:30px}
+.buy{bottom:calc(-24px - env(safe-area-inset-bottom));margin:18px -18px calc(-24px - env(safe-area-inset-bottom));padding:12px 18px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:3}
+.buy .btn{flex:1;min-width:0;padding-inline:12px}
+
+/* หมวดหมู่และการ์ดเมนู */
+.chip{flex:none;min-height:40px;padding:6px 18px;line-height:1.4}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{display:flex;flex-direction:column;box-shadow:var(--shadow);border:1px solid #E7EEE2}
+.card>b{font-size:14.5px;line-height:1.45;min-height:2.9em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pr{gap:6px;margin-top:auto;padding-top:8px;font-size:16px}
+.plus{flex:none}
+.hero p{line-height:1.6}
+.status{line-height:1.5}
+
+/* กล่อง รายการ ราคา */
+.item,.ord,.box{box-shadow:var(--shadow);border:1px solid #E7EEE2;padding:16px}
+.item>b{font-family:var(--head);font-weight:600}
+.row>*{min-width:0}
+.row>b{text-align:right}
+.total{border-top:1px dashed var(--line);margin-top:6px;padding-top:12px;font-size:16px;font-weight:600}
+.total b{font-size:22px;white-space:nowrap}
+.x-it>div{min-width:0}.x-it>b{white-space:nowrap}
+
+/* สถานะออเดอร์ */
+.pill{display:inline-flex;align-items:center;gap:6px;flex:none;padding:4px 11px;font-size:12.5px;font-weight:600;line-height:1.5}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.x-top>div{min-width:0}
+.x-s{font-size:11px;line-height:1.4;padding:0 2px;color:#71827A}
+.x-s b{width:30px;height:30px;font-size:14px;margin-bottom:6px}
+.x-s:before{top:14px}
+.x-s.now{color:var(--g-d)}
+.x-steps.c .x-s b{width:16px;height:16px;font-size:10px;margin-bottom:0}
+.x-steps.c .x-s:before{top:7px}
+.x-hint{line-height:1.6;text-wrap:balance}
+.x-warn,.x-info{line-height:1.55}
+.x-tl li span{min-width:0}.x-tl small{flex:none}
+
+/* แถบติดตาม เมนูล่าง และข้อความแจ้ง */
+#track>div{flex:1;min-width:0}
+#track b,#track small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#track .x-ti,#track em{flex:none}
+#nav button{min-width:0;min-height:54px;justify-content:center;line-height:1.5}
+#toast{width:max-content;max-width:calc(100% - 32px);border-radius:16px;line-height:1.5;font-size:14px}
+
+@media(max-width:340px){.grid{gap:8px}.buy{gap:8px}.step button{width:34px;height:34px}.x-s{font-size:10px}}
