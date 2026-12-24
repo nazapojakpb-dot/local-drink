@@ -177,3 +177,7 @@ label.f{font-size:13.5px;font-weight:500;color:var(--ink);margin-top:12px}
 #toast{width:max-content;max-width:calc(100% - 32px);border-radius:16px;line-height:1.5;font-size:14px}
 
 @media(max-width:340px){.grid{gap:8px}.buy{gap:8px}.step button{width:34px;height:34px}.x-s{font-size:10px}}
+
+/* หัวข้อของแต่ละช่องกรอก */
+label.f{font-family:var(--head);font-size:14.5px;font-weight:600;color:var(--g-d);margin:16px 0 4px}
+.box>label.f:first-child{margin-top:0}

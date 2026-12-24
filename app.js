@@ -49,7 +49,7 @@ function forceExternal(){
 const skel=()=>`<div class="sk hero-sk"></div><div class=grid style="margin-top:24px">${'<div class="sk card"></div>'.repeat(4)}</div>`;
 async function bootstrap(){
   const [m,c,p]=await Promise.all([api('login',{}),api('categories'),api('products')]);
-  S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;reprice();save();go('shop');loadOrders(true);startPoll();setTimeout(offerInstall,1500);
+  S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;reprice();save();go('shop');loadOrders(true);startPoll();if(complete(S.me))setTimeout(offerInstall,1500);else onboard();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}} // ขอให้ iOS/Chrome เก็บข้อมูลเว็บถาวร
 async function init(){
   if(needGate()){renderGate();setTimeout(()=>{if(needGate()&&!dip){gateWaited=true;renderGate()}},3000);return}
@@ -110,21 +110,26 @@ function qty(x,d){const it=S.cart[x];if(!it)return;it.qty=Math.min(50,it.qty+d);
 /* ----- checkout ----- */
 let map,mk;
 function checkout(){if(!S.cart.length)return;const c=S.me||{};S.pos=null;S.far=false;
-  sheet(`<h2>จัดส่งที่ไหน</h2><p class=mut>ยอดสินค้า ${baht(total())} (ยังไม่รวมค่าส่ง)</p><div id=map></div><button class="btn ghost" style="margin-top:0" onclick="gps(this)">ใช้ตำแหน่งปัจจุบัน</button><p id=co class="mut center">แตะแผนที่เพื่อปักหมุด</p>
+  sheet(`<h2>จัดส่งที่ไหน</h2><p class=mut>ยอดสินค้า ${baht(total())} (ยังไม่รวมค่าส่ง)</p><div id=map></div><button class="btn ghost" style="margin-top:0" data-gps onclick="gps(this)">ใช้ตำแหน่งปัจจุบัน</button><p id=co class="mut center">แตะแผนที่เพื่อปักหมุด</p>
   <label class=f for=ph>เบอร์โทร</label><input id=ph type=tel inputmode=tel autocomplete=tel placeholder="08xxxxxxxx" value="${esc(c.Phone)}">
   <label class=f for=ad>ที่อยู่</label><input id=ad autocomplete=street-address placeholder="บ้านเลขที่ / รายละเอียดที่อยู่" value="${esc(c.Address)}">
   <label class=f for=lm>จุดสังเกต</label><input id=lm placeholder="เช่น หน้าเซเว่น" value="${esc(c.Landmark)}">
   <h3>ชำระเงิน</h3><div class=seg><label><input type=radio name=pm value=COD checked><span>เงินสดปลายทาง</span></label><label><input type=radio name=pm value=PROMPTPAY><span>PromptPay QR</span></label></div>
   <div class=box id=sum></div><button class=btn id=go onclick="place()">ยืนยันสั่งซื้อ</button>`);
-  if(!window.L){$('#map').textContent='โหลดแผนที่ไม่ได้ กรุณาใช้ปุ่มตำแหน่งปัจจุบัน';sum();return}
+  sum();setupMap();gps($('#sheet [data-gps]'),true)}
+function setupMap(){
+  if(!window.L){$('#map').textContent='โหลดแผนที่ไม่ได้ กรุณาใช้ปุ่มตำแหน่งปัจจุบัน';return}
   const sh=[+S.shop.ShopLat||13.7563,+S.shop.ShopLng||100.5018];map=L.map('map').setView(sh,14);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
-  map.on('click',e=>pin(e.latlng));sum();setTimeout(()=>map&&map.invalidateSize(),350)} // กันแผนที่เทาเพราะ sheet กำลังเลื่อนขึ้น
+  map.on('click',e=>pin(e.latlng));setTimeout(()=>map&&map.invalidateSize(),350)} // กันแผนที่เทาเพราะ sheet กำลังเลื่อนขึ้น
 function pin(ll){if(!map)return;if(mk)mk.setLatLng(ll);else{mk=L.marker(ll,{draggable:true}).addTo(map);mk.on('dragend',()=>pin(mk.getLatLng()))}S.pos=ll;info(ll)}
-function gps(b){if(!navigator.geolocation)return toast('ไม่รองรับ GPS');
+function locate(ok,fail){const g=navigator.geolocation;
+  g.getCurrentPosition(ok,e=>e.code===1?fail(e):g.getCurrentPosition(ok,fail,{enableHighAccuracy:false,timeout:10000,maximumAge:60000}),{enableHighAccuracy:true,timeout:8000})}
+function gps(b,auto){if(!navigator.geolocation)return toast('ไม่รองรับ GPS');
   const h=b&&b.innerHTML,back=()=>{if(b&&b.isConnected){b.disabled=false;b.innerHTML=h}};
   if(b){b.disabled=true;b.innerHTML='<i class=x-spin></i>กำลังหาตำแหน่ง…'}
-  navigator.geolocation.getCurrentPosition(p=>{const l={lat:p.coords.latitude,lng:p.coords.longitude};if(map){map.setView(l,16);pin(l)}else if($('#co')){S.pos=l;info(l)}back()},()=>{toast('ไม่อนุญาต GPS กรุณาปักหมุดเอง');back()},{enableHighAccuracy:true,timeout:10000})}
+  locate(p=>{const l={lat:p.coords.latitude,lng:p.coords.longitude};if(!(auto&&S.pos)){if(map){map.setView(l,16);pin(l)}else if($('#co')){S.pos=l;info(l)}}back()},()=>{const c=S.me||{};
+    if(auto&&!S.pos&&map&&+c.Latitude){const l={lat:+c.Latitude,lng:+c.Longitude};map.setView(l,16);pin(l);toast('หาตำแหน่งไม่ได้ ใช้ตำแหน่งที่บันทึกไว้')}else toast('หาตำแหน่งไม่ได้ กรุณาปักหมุดเอง');back()})}
 async function place(){if(!S.pos){const m=$('#map');m&&(m.classList.remove('x-shake'),void m.offsetWidth,m.classList.add('x-shake'));return toast('กรุณาปักหมุดก่อน')}
   if(S.far)return toast('อยู่นอกระยะจัดส่ง กรุณาเลือกจุดอื่น');
   if(!/^0\d{8,9}$/.test($('#ph').value.replace(/\D/g,''))){const p=$('#ph');p.classList.remove('x-shake');void p.offsetWidth;p.classList.add('x-shake');return toast('เบอร์โทรไม่ถูกต้อง')}
@@ -144,14 +149,36 @@ function orderKey(sig){let x=S.idem;try{x=x||JSON.parse(localStorage.ld_idem||'n
   if(!x||x.sig!==sig)x={sig,key:crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)};
   S.idem=x;try{localStorage.ld_idem=JSON.stringify(x)}catch(_){}return x.key}
 /* ----- me ----- */
-function me(){const c=S.me||{};$('#view').innerHTML=`<div class=page-h><h1>ฉัน</h1></div><div class="box row" style="justify-content:flex-start"><img class=avatar src="${esc(c.PictureURL)}" alt="" onerror="this.style.visibility='hidden'"><b style="font-size:18px">${esc(c.DisplayName)}</b></div>
-  <h3>ข้อมูลจัดส่ง</h3><input id=p1 type=tel inputmode=tel placeholder="เบอร์โทร" aria-label="เบอร์โทร" value="${esc(c.Phone)}"><input id=p2 placeholder="ที่อยู่" aria-label="ที่อยู่" value="${esc(c.Address)}"><input id=p3 placeholder="จุดสังเกต" aria-label="จุดสังเกต" value="${esc(c.Landmark)}">
-  <button class=btn onclick="saveMe(this)">บันทึก</button>${S.shop.ShopPhone?`<a class="btn ghost" href="tel:${esc(S.shop.ShopPhone)}">โทรหาร้าน</a>`:''}<button class="btn ghost" onclick="logout()">ออกจากระบบ</button>`}
-function saveMe(b){const d={phone:$('#p1').value,address:$('#p2').value,landmark:$('#p3').value};
-  busy(b,'กำลังบันทึก…',()=>api('saveCustomer',d)).then(r=>{S.me=r;toast('บันทึกแล้ว');setTimeout(()=>{b.classList.remove('x-ok');b.disabled=false;b.textContent='บันทึก'},900)}).catch(e=>toast(e.message))}
+const okPhone=v=>/^0\d{8,9}$/.test(String(v||'').replace(/\D/g,''));
+const complete=c=>!!(c&&String(c.RecipientName||'').trim()&&okPhone(c.Phone)&&String(c.Address||'').trim()&&+c.Latitude&&+c.Longitude);
+function fields(c){return`<label class=f for=p0>ชื่อผู้รับ *</label><input id=p0 autocomplete=name maxlength=80 value="${esc(c.RecipientName||c.DisplayName)}">
+  <label class=f for=p1>เบอร์โทร *</label><input id=p1 type=tel inputmode=tel autocomplete=tel placeholder="08xxxxxxxx" value="${esc(c.Phone)}">
+  <label class=f for=p2>ที่อยู่ *</label><input id=p2 autocomplete=street-address placeholder="บ้านเลขที่ / ซอย / หมู่บ้าน" value="${esc(c.Address)}">
+  <label class=f for=p3>จุดสังเกต</label><input id=p3 placeholder="เช่น หน้าเซเว่น" value="${esc(c.Landmark)}">`}
+function profile(pos){const d={name:$('#p0').value.trim(),phone:$('#p1').value.replace(/\D/g,''),address:$('#p2').value.trim(),landmark:$('#p3').value.trim()};
+  if(!d.name)return toast('กรุณากรอกชื่อ'),null;if(!okPhone(d.phone))return toast('เบอร์โทรไม่ถูกต้อง'),null;if(!d.address)return toast('กรุณากรอกที่อยู่'),null;
+  if(!pos)return toast('กรุณาระบุตำแหน่งจัดส่ง'),null;return{...d,lat:pos.lat,lng:pos.lng}}
+function onboard(){S.pos=null;sheet(`<h2>ข้อมูลสำหรับจัดส่ง</h2><p class=mut>กรอกครั้งเดียวก่อนเริ่มสั่งซื้อ</p>${fields(S.me||{})}
+  <label class=f>ตำแหน่งจัดส่ง *</label><div id=map></div><button class="btn ghost" data-gps onclick="gps(this)">ใช้ตำแหน่งปัจจุบัน</button><p id=co class="mut center">แตะแผนที่เพื่อปักหมุด</p>
+  <button class=btn onclick="saveFirst(this)">บันทึกและเริ่มสั่งซื้อ</button>`);
+  S.lock=true;$('#sheet .x').hidden=true;setupMap();gps($('#sheet [data-gps]'),true)}
+function saveFirst(b){const d=profile(S.pos);if(!d)return;
+  busy(b,'กำลังบันทึก…',()=>api('saveCustomer',d)).then(r=>{S.me=r;S.lock=false;closeSheet();toast('บันทึกแล้ว');setTimeout(offerInstall,800)}).catch(e=>toast(e.message))}
+function me(){const c=S.me||{};S.mpos=+c.Latitude?{lat:+c.Latitude,lng:+c.Longitude}:null;$('#view').innerHTML=`<div class=page-h><h1>ฉัน</h1></div><div class="box row" style="justify-content:flex-start"><img class=avatar src="${esc(c.PictureURL)}" alt="" onerror="this.style.visibility='hidden'"><b style="font-size:18px">${esc(c.DisplayName)}</b></div>
+  <h3>ข้อมูลส่วนตัวและการจัดส่ง</h3><div class=box>${fields(c)}</div>
+  <h3>ตำแหน่งจัดส่ง</h3><div class=box><p id=mloc class=mut>${S.mpos?'✓ บันทึกตำแหน่งแล้ว':'ยังไม่ได้ระบุตำแหน่ง'}</p><button class="btn ghost" id=mbtn onclick="myLoc(this)">อัปเดตเป็นตำแหน่งปัจจุบัน</button></div>
+  <button class=btn onclick="saveMe(this)">บันทึกข้อมูล</button>
+  <h3>ช่วยเหลือและบัญชี</h3>${S.shop.ShopPhone?`<a class="btn ghost" href="tel:${esc(S.shop.ShopPhone)}">โทรหาร้าน</a>`:''}<button class="btn ghost" onclick="logout()">ออกจากระบบ</button>`;myLoc($('#mbtn'),true)}
+function myLoc(b,auto){const m=$('#mloc');if(!navigator.geolocation)return auto?0:toast('ไม่รองรับ GPS');
+  const h=b.innerHTML,back=()=>{b.disabled=false;b.innerHTML=h};
+  b.disabled=true;b.innerHTML='<i class=x-spin></i>กำลังหาตำแหน่ง…';
+  locate(p=>{if(!b.isConnected)return;S.mpos={lat:p.coords.latitude,lng:p.coords.longitude};back();m.textContent='✓ ใช้ตำแหน่งปัจจุบันแล้ว กด “บันทึกข้อมูล” เพื่อยืนยัน'},
+    ()=>{if(!b.isConnected)return;back();m.textContent=S.mpos?'หาตำแหน่งปัจจุบันไม่ได้ ยังใช้ตำแหน่งที่บันทึกไว้':'หาตำแหน่งไม่ได้ กรุณาอนุญาตการเข้าถึงตำแหน่ง'})}
+function saveMe(b){const d=profile(S.mpos);if(!d)return;
+  busy(b,'กำลังบันทึก…',()=>api('saveCustomer',d)).then(r=>{S.me=r;toast('บันทึกแล้ว');setTimeout(()=>{b.classList.remove('x-ok');b.disabled=false;b.textContent='บันทึกข้อมูล'},900)}).catch(e=>toast(e.message))}
 /* ----- bottom sheet ----- */
 function sheet(h){const s=$('#sheet');if(map){map.remove();map=mk=null}s.dataset.k='';s.onchange=null;s.innerHTML=`<div role=dialog aria-modal=true><span class=grab></span><button class=x onclick="closeSheet()" aria-label="ปิด">✕</button>${h}</div>`;s.hidden=false;document.body.classList.add('x-sheet');document.body.style.overflow='hidden';s.onclick=e=>{if(e.target===s)closeSheet()}}
-function closeSheet(){const s=$('#sheet');s.hidden=true;s.onchange=null;S.det=null;s.dataset.k='';document.body.classList.remove('x-sheet');document.body.style.overflow='';if(map){map.remove();map=mk=null}}
+function closeSheet(){if(S.lock)return;const s=$('#sheet');s.hidden=true;s.onchange=null;S.det=null;s.dataset.k='';document.body.classList.remove('x-sheet');document.body.style.overflow='';if(map){map.remove();map=mk=null}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 /* ===== v2: ANIMATION / ORDER TRACKING ===== */
 let ap=0;
@@ -309,7 +336,7 @@ function hideInstall(){const el=$('#pwa');if(el)el.hidden=true}
 function skipInstall(){localStorage.ld_pwa_skip=Date.now()+7*864e5;hideInstall()} // เลื่อนถามใหม่ใน 7 วัน
 async function doInstall(){if(!dip)return;dip.prompt();try{const r=await dip.userChoice;if(r.outcome==='accepted')installing=true}catch(_){}dip=null;hideInstall();if(needGate())renderGate()}
 function offerInstall(){
-  if(isStandalone()||localStorage.ld_installed||(+localStorage.ld_pwa_skip||0)>Date.now()||inLine)return;
+  if(S.lock||isStandalone()||localStorage.ld_installed||(+localStorage.ld_pwa_skip||0)>Date.now()||inLine)return;
   if(!dip&&!isIOS())return;
   let el=$('#pwa');if(!el){el=document.createElement('div');el.id='pwa';document.body.appendChild(el)}
   el.innerHTML=`<div><b>ติดตั้ง LOCAL DRINK ลงเครื่อง</b><p class=mut>สั่งง่ายขึ้นจากหน้าจอโฮม ไม่ต้องเปิดลิงก์ใหม่ทุกครั้ง</p>`+

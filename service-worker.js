@@ -1,4 +1,4 @@
-const V='ld-v6',SHELL=['./','index.html','style.css','app.js','extra.css','qrcode.js','manifest.json','icon-192.png'];
+const V='ld-v7',SHELL=['./','index.html','style.css','app.js','extra.css','qrcode.js','manifest.json','icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('ld-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
