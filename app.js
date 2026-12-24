@@ -2,12 +2,12 @@
 const CFG={LIFF_ID:'2013203664-T6YI74D4',API:'https://script.google.com/macros/s/AKfycbyp4V70WDv3L7Z6tB3rc79TVqOzd7iP7cL1sfgXhnKeNYcIelhTsXGFY6FvNg53z_mg/exec'};
 const BASE=location.origin+location.pathname; // redirect กลับหน้าสะอาดเสมอ (ไม่พก query เก่า)
 const Ses={get:()=>{try{return localStorage.ld_ses||null}catch(_){return null}},set:t=>{S.ses=t;try{localStorage.ld_ses=t}catch(_){}},clear:()=>{S.ses=null;try{localStorage.removeItem('ld_ses')}catch(_){}}};
-const readCart=()=>{try{const c=JSON.parse(localStorage.ld_cart||'[]');return Array.isArray(c)?c:[]}catch(_){return[]}};
+const readCart=()=>{try{const c=JSON.parse(localStorage.ld_cart||'[]');return Array.isArray(c)?c.filter(i=>i&&i.pid&&i.opt&&Array.isArray(i.opt.toppings)):[]}catch(_){return[]}};
 const S={tab:'shop',cats:[],prods:[],cat:'all',q:'',shop:{},cart:readCart(),me:null,tok:null,ses:Ses.get(),orders:[],pos:null};
 const $=s=>document.querySelector(s),baht=n=>'฿'+Number(n).toLocaleString();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)};
-const save=bump=>{localStorage.ld_cart=JSON.stringify(S.cart);const n=S.cart.reduce((a,i)=>a+i.qty,0),b=$('#badge');b.hidden=!n;b.textContent=n;if(bump){b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}};
+const save=bump=>{try{localStorage.ld_cart=JSON.stringify(S.cart)}catch(_){}const n=S.cart.reduce((a,i)=>a+i.qty,0),b=$('#badge');b.hidden=!n;b.textContent=n;if(bump){b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}};
 const ORD={NEW:['รอร้านรับออเดอร์','wait'],CONFIRMED:['ร้านรับออเดอร์แล้ว',''],ACCEPTED:['ร้านรับออเดอร์แล้ว',''],PREPARING:['กำลังทำเครื่องดื่ม',''],DELIVERING:['กำลังจัดส่ง',''],DONE:['สำเร็จ',''],COMPLETED:['สำเร็จ',''],CANCELLED:['ยกเลิก','bad']};
 const PAY={UNPAID:'ชำระปลายทาง',PENDING:'รอโอนเงิน',VERIFYING:'แจ้งโอนแล้ว รอตรวจสอบ',PAID:'ชำระแล้ว'},PM={COD:'เงินสดปลายทาง',PROMPTPAY:'PromptPay'};
 const ICON={shop:'<path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6"/>',cart:'<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.2"/><circle cx="17" cy="19" r="1.2"/>',orders:'<path d="M7 3h10a1 1 0 011 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 011-1zM9 8h6M9 12h6"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
@@ -18,8 +18,13 @@ document.querySelectorAll('#nav button').forEach(b=>{b.insertAdjacentHTML('after
 const AUTHERR=/LINE Token|ไม่พบการเข้าสู่ระบบ|SESSION_EXPIRED/;
 let liffOn=false,rl=null;
 async function post(action,data){ // text/plain หลีกเลี่ยง CORS preflight ของ GAS
-  const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,session:S.ses||undefined,idToken:S.ses?undefined:S.tok,data})});
-  const j=await r.json();if(j.session)Ses.set(j.session); // เซิร์ฟเวอร์ออก/ต่ออายุเซสชันให้
+  const body=JSON.stringify({action,session:S.ses||undefined,idToken:S.ses?undefined:S.tok,data});
+  const safe=['login','categories','products','orders'].includes(action); // ลองซ้ำเฉพาะคำขอที่ซ้ำได้
+  let j;for(let n=0;;n++){const c=new AbortController(),t=setTimeout(()=>c.abort(),45000);
+    try{const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body,signal:c.signal});j=await r.json();break}
+    catch(_){if(!safe||n)throw new Error('เชื่อมต่อร้านไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่');await new Promise(f=>setTimeout(f,1200))}
+    finally{clearTimeout(t)}}
+  if(j.session)Ses.set(j.session); // เซิร์ฟเวอร์ออก/ต่ออายุเซสชันให้
   return j}
 async function api0(action,data={}){
   let j=await post(action,data);
@@ -44,7 +49,7 @@ function forceExternal(){
 const skel=()=>`<div class="sk hero-sk"></div><div class=grid style="margin-top:24px">${'<div class="sk card"></div>'.repeat(4)}</div>`;
 async function bootstrap(){
   const [m,c,p]=await Promise.all([api('login',{}),api('categories'),api('products')]);
-  S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;save();go('shop');loadOrders(true);startPoll();setTimeout(offerInstall,1500);
+  S.me=m.customer;S.shop=m.shop;S.cats=c;S.prods=p;reprice();save();go('shop');loadOrders(true);startPoll();setTimeout(offerInstall,1500);
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}} // ขอให้ iOS/Chrome เก็บข้อมูลเว็บถาวร
 async function init(){
   if(needGate()){renderGate();setTimeout(()=>{if(needGate()&&!dip){gateWaited=true;renderGate()}},3000);return}
@@ -62,6 +67,11 @@ function go(t){S.tab=t;document.body.dataset.tab=t;document.querySelectorAll('#n
   const v=$('#view');v.classList.remove('in');void v.offsetWidth;v.classList.add('in');scrollTo(0,0);
   ({shop:()=>shop(),cart:()=>cart(),orders:()=>{orders();loadOrders()},me:()=>me()})[t]()}
 /* ----- shop ----- */
+// ปรับราคา/ตัดเมนูที่หมดออกจากตะกร้าที่ค้างไว้
+function reprice(){const n=S.cart.length;S.cart=S.cart.filter(it=>{const p=S.prods.find(x=>x.ProductID===it.pid);if(!p||!p.IsAvailable)return false;
+  const c=p.Options||DEF,sz=c.sizes.find(s=>s.n===it.opt.size)||c.sizes[0],tp=(c.toppings||[]).filter(t=>it.opt.toppings.includes(t.n));
+  it.opt.size=sz.n;it.opt.toppings=tp.map(t=>t.n);it.name=p.Name;it.unit=+p.Price+(+sz.add||0)+tp.reduce((a,t)=>a+(+t.add||0),0);return true});
+  if(S.cart.length<n)toast('นำเมนูที่หมดออกจากตะกร้าแล้ว')}
 const DEF={sizes:[{n:'M',add:0},{n:'L',add:10}],toppings:[{n:'ไข่มุก',add:10}]};
 function pickCat(i){S.cat=[{CategoryID:'all'},...S.cats][i].CategoryID;document.querySelectorAll('.chip').forEach((c,k)=>c.classList.toggle('on',k===i));grid(true)}
 function shop(){const open=S.shop.IsOpen!=='FALSE';
@@ -106,6 +116,7 @@ function checkout(){if(!S.cart.length)return;const c=S.me||{};S.pos=null;S.far=f
   <label class=f for=lm>จุดสังเกต</label><input id=lm placeholder="เช่น หน้าเซเว่น" value="${esc(c.Landmark)}">
   <h3>ชำระเงิน</h3><div class=seg><label><input type=radio name=pm value=COD checked><span>เงินสดปลายทาง</span></label><label><input type=radio name=pm value=PROMPTPAY><span>PromptPay QR</span></label></div>
   <div class=box id=sum></div><button class=btn id=go onclick="place()">ยืนยันสั่งซื้อ</button>`);
+  if(!window.L){$('#map').textContent='โหลดแผนที่ไม่ได้ กรุณาใช้ปุ่มตำแหน่งปัจจุบัน';sum();return}
   const sh=[+S.shop.ShopLat||13.7563,+S.shop.ShopLng||100.5018];map=L.map('map').setView(sh,14);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
   map.on('click',e=>pin(e.latlng));sum();setTimeout(()=>map&&map.invalidateSize(),350)} // กันแผนที่เทาเพราะ sheet กำลังเลื่อนขึ้น
@@ -113,20 +124,25 @@ function pin(ll){if(!map)return;if(mk)mk.setLatLng(ll);else{mk=L.marker(ll,{drag
 function gps(b){if(!navigator.geolocation)return toast('ไม่รองรับ GPS');
   const h=b&&b.innerHTML,back=()=>{if(b&&b.isConnected){b.disabled=false;b.innerHTML=h}};
   if(b){b.disabled=true;b.innerHTML='<i class=x-spin></i>กำลังหาตำแหน่ง…'}
-  navigator.geolocation.getCurrentPosition(p=>{const l={lat:p.coords.latitude,lng:p.coords.longitude};if(map){map.setView(l,16);pin(l)}back()},()=>{toast('ไม่อนุญาต GPS กรุณาปักหมุดเอง');back()},{enableHighAccuracy:true,timeout:10000})}
+  navigator.geolocation.getCurrentPosition(p=>{const l={lat:p.coords.latitude,lng:p.coords.longitude};if(map){map.setView(l,16);pin(l)}else if($('#co')){S.pos=l;info(l)}back()},()=>{toast('ไม่อนุญาต GPS กรุณาปักหมุดเอง');back()},{enableHighAccuracy:true,timeout:10000})}
 async function place(){if(!S.pos){const m=$('#map');m&&(m.classList.remove('x-shake'),void m.offsetWidth,m.classList.add('x-shake'));return toast('กรุณาปักหมุดก่อน')}
   if(S.far)return toast('อยู่นอกระยะจัดส่ง กรุณาเลือกจุดอื่น');
   if(!/^0\d{8,9}$/.test($('#ph').value.replace(/\D/g,''))){const p=$('#ph');p.classList.remove('x-shake');void p.offsetWidth;p.classList.add('x-shake');return toast('เบอร์โทรไม่ถูกต้อง')}
   if(!$('#ad').value)return toast('กรอกที่อยู่จัดส่ง');
-  const b=$('#go');b.disabled=true;b.innerHTML='<i class=x-spin></i>กำลังส่งออเดอร์…';S.key=S.key||crypto.randomUUID(); // Idempotency Key คงเดิมเมื่อลองส่งซ้ำ
-  try{const o=await api('createOrder',{key:S.key,items:S.cart.map(i=>({pid:i.pid,qty:i.qty,opt:i.opt,note:i.note})),phone:$('#ph').value,address:$('#ad').value,landmark:$('#lm').value,lat:S.pos.lat,lng:S.pos.lng,payment:val('pm')});
-    S.cart=[];S.key=null;save();loadOrders(true);S.me=Object.assign({},S.me,{Phone:$('#ph').value,Address:$('#ad').value,Landmark:$('#lm').value});
+  const b=$('#go');if(b.disabled)return;b.disabled=true;b.innerHTML='<i class=x-spin></i>กำลังส่งออเดอร์…';// อ่านค่าฟอร์มก่อนส่ง (ผู้ใช้อาจปิดหน้าต่างระหว่างรอ)
+  const f={items:S.cart.map(i=>({pid:i.pid,qty:i.qty,opt:i.opt,note:i.note})),phone:$('#ph').value,address:$('#ad').value,landmark:$('#lm').value,lat:S.pos.lat,lng:S.pos.lng,payment:val('pm')};
+  try{const o=await api('createOrder',{key:orderKey(JSON.stringify(f)),...f});
+    S.cart=[];S.idem=null;try{localStorage.removeItem('ld_idem')}catch(_){}save();loadOrders(true);S.me=Object.assign({},S.me,{Phone:f.phone,Address:f.address,Landmark:f.landmark});
     closeSheet();const pp=o.PaymentMethod==='PROMPTPAY';
     sheet(`<div class=center><div class=ok><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>สั่งซื้อสำเร็จ</h2><p class=mut>เลขที่ ${esc(o.OrderID)}</p></div><div class=x-wrap>${stepper('NEW')}<p class="x-hint center">ร้านจะได้รับออเดอร์ทันที ติดตามสถานะได้ที่แถบด้านล่าง</p></div>
     <div class=box><div class=row><span>ค่าส่ง (ประมาณ ${esc(o.DistanceKm)} กม. แบบเส้นตรง)</span><b>${baht(o.DeliveryFee)}</b></div><div class="row total"><span>ยอดสุทธิ</span><b>${baht(o.Total)}</b></div></div>
     ${pp?`<div class=box>${ppQr(o.Total,o.PromptPayId)}<p>โอนเข้า PromptPay: <b>${esc(o.PromptPayId)}</b></p><p class=mut>โอน ${baht(o.Total)} (ตรวจชื่อบัญชีก่อนโอน)</p><button class="btn ghost" onclick="navigator.clipboard.writeText('${esc(o.PromptPayId)}').then(()=>toast('คัดลอกเลขแล้ว'))">คัดลอกเลข PromptPay</button><button class=btn onclick="notify('${esc(o.OrderID)}',this)">แจ้งว่าโอนเงินแล้ว</button></div>`:''}
     <button class="btn ${pp?'ghost':''}" onclick="closeSheet();go('orders')">ดูคำสั่งซื้อ</button>`);confetti()
-  }catch(e){toast(e.message);b.disabled=false;b.textContent='ยืนยันสั่งซื้อ';sum()}}
+  }catch(e){toast(e.message);b.disabled=false;b.textContent='ยืนยันสั่งซื้อ';sum();loadOrders(true)}}
+// Idempotency Key: เนื้อหาเดิม = key เดิม (แม้รีโหลด), แก้ตะกร้า/ข้อมูล = key ใหม่
+function orderKey(sig){let x=S.idem;try{x=x||JSON.parse(localStorage.ld_idem||'null')}catch(_){}
+  if(!x||x.sig!==sig)x={sig,key:crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)};
+  S.idem=x;try{localStorage.ld_idem=JSON.stringify(x)}catch(_){}return x.key}
 /* ----- me ----- */
 function me(){const c=S.me||{};$('#view').innerHTML=`<div class=page-h><h1>ฉัน</h1></div><div class="box row" style="justify-content:flex-start"><img class=avatar src="${esc(c.PictureURL)}" alt="" onerror="this.style.visibility='hidden'"><b style="font-size:18px">${esc(c.DisplayName)}</b></div>
   <h3>ข้อมูลจัดส่ง</h3><input id=p1 type=tel inputmode=tel placeholder="เบอร์โทร" aria-label="เบอร์โทร" value="${esc(c.Phone)}"><input id=p2 placeholder="ที่อยู่" aria-label="ที่อยู่" value="${esc(c.Address)}"><input id=p3 placeholder="จุดสังเกต" aria-label="จุดสังเกต" value="${esc(c.Landmark)}">
@@ -134,7 +150,7 @@ function me(){const c=S.me||{};$('#view').innerHTML=`<div class=page-h><h1>ฉ�
 function saveMe(b){const d={phone:$('#p1').value,address:$('#p2').value,landmark:$('#p3').value};
   busy(b,'กำลังบันทึก…',()=>api('saveCustomer',d)).then(r=>{S.me=r;toast('บันทึกแล้ว');setTimeout(()=>{b.classList.remove('x-ok');b.disabled=false;b.textContent='บันทึก'},900)}).catch(e=>toast(e.message))}
 /* ----- bottom sheet ----- */
-function sheet(h){const s=$('#sheet');s.innerHTML=`<div role=dialog aria-modal=true><span class=grab></span><button class=x onclick="closeSheet()" aria-label="ปิด">✕</button>${h}</div>`;s.hidden=false;document.body.classList.add('x-sheet');document.body.style.overflow='hidden';s.onclick=e=>{if(e.target===s)closeSheet()}}
+function sheet(h){const s=$('#sheet');if(map){map.remove();map=mk=null}s.dataset.k='';s.onchange=null;s.innerHTML=`<div role=dialog aria-modal=true><span class=grab></span><button class=x onclick="closeSheet()" aria-label="ปิด">✕</button>${h}</div>`;s.hidden=false;document.body.classList.add('x-sheet');document.body.style.overflow='hidden';s.onclick=e=>{if(e.target===s)closeSheet()}}
 function closeSheet(){const s=$('#sheet');s.hidden=true;s.onchange=null;S.det=null;s.dataset.k='';document.body.classList.remove('x-sheet');document.body.style.overflow='';if(map){map.remove();map=mk=null}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 /* ===== v2: ANIMATION / ORDER TRACKING ===== */
@@ -222,7 +238,9 @@ function ordCard(o,k,anim){const st=o.OrderStatus,[t,c]=ORD[st]||[st,''],its=o.i
 function renderOrders(anim){const el=$('#ol');if(!el||S.tab!=='orders')return;
   el.innerHTML=S.orders.map((o,k)=>ordCard(o,k,anim)).join('')||`<div class=emptyv><div class=big>🧾</div><p>ยังไม่มีคำสั่งซื้อ</p><button class=btn onclick="go('shop')">สั่งเครื่องดื่มแก้วแรก</button></div>`;S.pulse=null}
 function orders(){$('#view').innerHTML=`<div class="page-h x-h"><h1>คำสั่งซื้อ</h1><button id=rf class=x-rf onclick="loadOrders()" aria-label="รีเฟรช">↻</button></div><div id=ol>${S.ost?'':'<div class="sk" style="height:132px;margin:10px 0"></div>'.repeat(3)}</div>`;if(S.ost)renderOrders(true)}
-async function loadOrders(quiet){const rf=$('#rf');rf&&rf.classList.add('x-turn');
+let lq=Promise.resolve(),lbusy=0; // โหลดทีละรอบ กันผลเก่าทับผลใหม่
+function loadOrders(quiet){lbusy++;return lq=lq.then(()=>fetchOrders(quiet)).finally(()=>lbusy--)}
+async function fetchOrders(quiet){const rf=$('#rf');rf&&rf.classList.add('x-turn');
   try{const list=await api('orders',{},quiet),prev=S.ost,now={};list.forEach(o=>now[o.OrderID]=nst(o.OrderStatus));
     if(prev)list.forEach(o=>{const a=prev[o.OrderID],b=now[o.OrderID];if(a&&a!==b){S.pulse=o.OrderID;toast(`#${sid(o.OrderID)} · ${(ORD[b]||[b])[0]}`);navigator.vibrate&&navigator.vibrate(b==='DELIVERING'||b==='DONE'?[120,60,120]:80)}});
     const sg=JSON.stringify(list),ch=sg!==S.sig;S.sig=sg;S.ost=now;S.orders=list;renderTrack();
@@ -236,9 +254,9 @@ function renderTrack(){const t=$('#track'),act=S.orders.filter(o=>ACTIVE.include
   t.innerHTML=`<span class=x-ti>${IC[k]||'🧋'}</span><div><b>#${esc(sid(a.OrderID))} · ${esc((ORD[a.OrderStatus]||[''])[0])}${act.length>1?` (+${act.length-1})`:''}</b><small>${HINT[a.OrderStatus]||''}</small></div><em>›</em><i class=x-bar><u style="width:${(k+1)/STEPS.length*100}%"></u></i>`;
   t.onclick=()=>orderSheet(a.OrderID)}
 function startPoll(){S.last=Date.now();
-  setInterval(()=>{if(document.hidden||!S.me)return;if(S.tab==='orders'||S.orders.some(o=>ACTIVE.includes(o.OrderStatus)))loadOrders(true)},12000);
+  setInterval(()=>{if(document.hidden||!S.me||lbusy||!navigator.onLine)return;if(S.tab==='orders'||S.orders.some(o=>ACTIVE.includes(o.OrderStatus)))loadOrders(true)},20000);
   document.addEventListener('visibilitychange',()=>{if(document.hidden||!S.me)return;loadOrders(true);if(Date.now()-S.last>18e4)refreshShop()})}
-async function refreshShop(){try{const [m,p]=await Promise.all([api('login',{},1),api('products',{},1)]);S.shop=m.shop;S.prods=p;S.last=Date.now();if(S.tab==='shop'&&$('#sheet').hidden)shop()}catch(_){}}
+async function refreshShop(){try{const [m,p]=await Promise.all([api('login',{},1),api('products',{},1)]);if(!$('#sheet').hidden)return;S.shop=m.shop;S.prods=p;S.last=Date.now();reprice();save();if(S.tab==='shop')shop();else if(S.tab==='cart')cart()}catch(_){}}
 
 /* ----- order detail sheet ----- */
 function orderSheet(id){const o=S.orders.find(x=>x.OrderID===id);if(!o)return;

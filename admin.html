@@ -322,8 +322,10 @@ const I={tel:'<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5
 
 /* ===== API ===== */
 async function api(action,data={}){
- const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,token:S.tok,data})});
- const j=await r.json();
+ const c=new AbortController(),tm=setTimeout(()=>c.abort(),45000);let j;
+ try{const r=await fetch(CFG.API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,token:S.tok,data}),signal:c.signal});j=await r.json()}
+ catch(_){throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบรายการก่อนลองใหม่')}
+ finally{clearTimeout(tm)}
  if(!j.success){
   const e=j.error||'เกิดข้อผิดพลาด';
   if(e==='UNAUTHORIZED'){clearAuth();showLogin('เซสชันไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่');throw new Error('UNAUTHORIZED')}
@@ -438,7 +440,9 @@ function showDetail(o){
  }).catch(e=>box.textContent='โหลดประวัติไม่สำเร็จ: '+e.message)}
 
 /* ===== Orders: actions ===== */
-async function loadOrders(quiet){
+let lq=Promise.resolve(),lbusy=0; // โหลดทีละรอบ กันผลเก่าทับผลใหม่
+function loadOrders(quiet){lbusy++;return lq=lq.then(()=>fetchOrders(quiet)).finally(()=>lbusy--)}
+async function fetchOrders(quiet){
  $('#sync').classList.add('on');
  try{const r=await api('adminOrders');S.orders=r.orders;S.stats=r.stats;
   const ids=r.orders.filter(o=>o.st==='NEW').map(o=>o.id);
@@ -642,7 +646,7 @@ async function start(){
  $('#view').innerHTML=skel();
  await loadOrders();renderOrders();
  if(started)return;started=true;
- setInterval(()=>{if(!document.hidden&&S.tab==='orders')loadOrders(true)},CFG.POLL_MS);
+ setInterval(()=>{if(!document.hidden&&!lbusy&&S.tab==='orders')loadOrders(true)},CFG.POLL_MS);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.tab==='orders')loadOrders(true)})}
 function init(){S.tok?start():showLogin()}
 init();
